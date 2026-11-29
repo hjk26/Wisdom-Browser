@@ -1,0 +1,24 @@
+# Draft, untested. Check the current GNOME runtime version before building:
+#   flatpak-builder --user --install --force-clean build packaging/flatpak/app.wisdom.Browser.yml
+app-id: app.wisdom.Browser
+runtime: org.gnome.Platform
+runtime-version: "49"
+sdk: org.gnome.Sdk
+command: wisdom
+finish-args:
+  - --share=ipc
+  - --share=network
+  - --socket=wayland
+  - --socket=fallback-x11
+  - --device=dri
+  - --socket=pulseaudio
+  - --filesystem=xdg-download
+  - --talk-name=org.freedesktop.secrets
+modules:
+  - name: wisdom
+    buildsystem: simple
+    build-commands:
+      - make PREFIX=/app install
+    sources:
+      - type: dir
+        path: ../..

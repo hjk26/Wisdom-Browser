@@ -1,0 +1,16 @@
+[Desktop Entry]
+Name=Wisdom
+GenericName=Web Browser
+Comment=A fast, private, memory-light web browser
+Exec=wisdom %U
+Icon=app.wisdom.Browser
+Terminal=false
+Type=Application
+Categories=Network;WebBrowser;
+MimeType=text/html;application/xhtml+xml;x-scheme-handler/http;x-scheme-handler/https;
+StartupWMClass=app.wisdom.Browser
+Actions=new-private-window;
+
+[Desktop Action new-private-window]
+Name=New Private Window
+Exec=wisdom --private

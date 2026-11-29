@@ -1,0 +1,20 @@
+name: Release
+on:
+  push:
+    tags: ["v*"]
+permissions:
+  contents: write
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    container: ubuntu:24.04
+    steps:
+      - uses: actions/checkout@v4
+      - run: apt-get update && apt-get install -y g++ make pkg-config python3 git curl ca-certificates libgtk-4-dev libwebkitgtk-6.0-dev libsecret-1-dev libsoup-3.0-dev
+      - run: make && make check && make dist
+      - run: cd dist && sha256sum wisdom-x86_64 > SHA256SUMS
+      - name: Publish
+        env: { GH_TOKEN: "${{ secrets.GITHUB_TOKEN }}" }
+        run: |
+          curl -fsSL https://github.com/cli/cli/releases/download/v2.60.1/gh_2.60.1_linux_amd64.tar.gz | tar xz -C /tmp
+          /tmp/gh_2.60.1_linux_amd64/bin/gh release create "$GITHUB_REF_NAME" dist/wisdom-x86_64 dist/SHA256SUMS --generate-notes --repo "$GITHUB_REPOSITORY"

@@ -1,0 +1,24 @@
+name: CI
+on: [push, pull_request]
+jobs:
+  build:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { name: Ubuntu 24.04, image: "ubuntu:24.04", setup: "apt-get update && apt-get install -y g++ make pkg-config python3 libgtk-4-dev libwebkitgtk-6.0-dev libsecret-1-dev libsoup-3.0-dev" }
+          - { name: Debian 13,    image: "debian:trixie", setup: "apt-get update && apt-get install -y g++ make pkg-config python3 libgtk-4-dev libwebkitgtk-6.0-dev libsecret-1-dev libsoup-3.0-dev" }
+          - { name: Fedora,       image: "fedora:latest", setup: "dnf install -y gcc-c++ make pkgconf python3 gtk4-devel webkitgtk6.0-devel libsecret-devel libsoup3-devel" }
+          - { name: Arch,         image: "archlinux:latest", setup: "pacman -Syu --noconfirm base-devel python gtk4 webkitgtk-6.0 libsecret libsoup3" }
+    name: ${{ matrix.name }}
+    runs-on: ubuntu-latest
+    container: ${{ matrix.image }}
+    steps:
+      - uses: actions/checkout@v4
+      - run: ${{ matrix.setup }}
+      - run: make
+      - run: make check
+      - run: make dist
+      - uses: actions/upload-artifact@v4
+        if: matrix.image == 'ubuntu:24.04'
+        with: { name: wisdom-x86_64, path: dist/wisdom-x86_64 }

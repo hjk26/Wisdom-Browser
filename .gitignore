@@ -1,0 +1,6 @@
+build/
+dist/
+/wisdom
+*.o
+*.tar.gz
+.cache/

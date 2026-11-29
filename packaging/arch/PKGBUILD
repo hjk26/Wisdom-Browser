@@ -1,0 +1,15 @@
+# Draft, untested. Replace OWNER and the checksum when the first release exists.
+pkgname=wisdom-browser
+pkgver=0.1.1
+pkgrel=1
+pkgdesc="A fast, private, memory-light web browser (GTK 4 + WebKitGTK)"
+arch=(x86_64 aarch64)
+url="https://github.com/OWNER/wisdom"
+license=(MIT)
+depends=(gtk4 webkitgtk-6.0 libsecret libsoup3 gst-plugins-good)
+makedepends=(gcc make pkgconf)
+source=("$pkgname-$pkgver.tar.gz::$url/archive/refs/tags/v$pkgver.tar.gz")
+sha256sums=(SKIP)
+build() { cd "wisdom-$pkgver"; make; }
+check() { cd "wisdom-$pkgver"; make check; }
+package() { cd "wisdom-$pkgver"; make PREFIX=/usr DESTDIR="$pkgdir" install; install -Dm644 LICENSE "$pkgdir/usr/share/licenses/$pkgname/LICENSE"; }

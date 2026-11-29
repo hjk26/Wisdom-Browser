@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<component type="desktop-application">
+  <id>app.wisdom.Browser</id>
+  <metadata_license>CC0-1.0</metadata_license>
+  <project_license>MIT</project_license>
+  <name>Wisdom</name>
+  <summary>A fast, private, memory-light web browser</summary>
+  <description>
+    <p>Wisdom is a small web browser built on GTK 4 and WebKitGTK. It keeps tabs in a sidebar, groups them into colour-coded Spaces, blocks trackers by default, and puts idle tabs to sleep so twenty or thirty tabs stay light on memory.</p>
+    <p>There is no telemetry, no account and no update check. Passwords are kept in the system keyring and are never filled in automatically.</p>
+  </description>
+  <launchable type="desktop-id">app.wisdom.Browser.desktop</launchable>
+  <url type="homepage">https://github.com/OWNER/wisdom</url>
+  <url type="bugtracker">https://github.com/OWNER/wisdom/issues</url>
+  <screenshots>
+    <screenshot type="default"><image>https://raw.githubusercontent.com/OWNER/wisdom/main/docs/screenshots/newtab.png</image></screenshot>
+  </screenshots>
+  <content_rating type="oars-1.1"/>
+  <provides><binary>wisdom</binary></provides>
+  <releases><release version="0.1.1" date="2026-11-29"/></releases>
+</component>

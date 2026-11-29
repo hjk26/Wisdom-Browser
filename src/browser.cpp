@@ -1,0 +1,254 @@
+// Wisdom browser core, part 1: sessions, privacy configuration, WebKit settings, theme.
+#include "app.h"
+#include <glib/gstdio.h>
+#include <algorithm>
+#include <cstring>
+
+namespace W {
+
+Browser* B = nullptr;
+
+// ---------------------------------------------------------------- sessions
+static void setupNet(WebKitNetworkSession* n, bool priv) {
+  webkit_network_session_set_itp_enabled(n, TRUE);
+  webkit_website_data_manager_set_favicons_enabled(webkit_network_session_get_website_data_manager(n), TRUE);
+  conn<void, WebKitDownload*>(n, "download-started", [priv](WebKitDownload* d) { B->onDownload(d, priv); });
+}
+static void applyNetworkPolicies();
+
+void Browser::resetPrivate() {
+  // Closing the last private tab throws the private session (cookies, storage, cache) away.
+  if (netPrivate) g_object_unref(netPrivate);
+  netPrivate = webkit_network_session_new_ephemeral();
+  setupNet(netPrivate, true);
+  applyNetworkPolicies();
+}
+
+void Browser::makeSessions() {
+  // network-process memory ceiling (applies to the process that caches and keeps connections)
+  WebKitMemoryPressureSettings* mp = webkit_memory_pressure_settings_new();
+  webkit_memory_pressure_settings_set_memory_limit(mp, S.str("memoryMode") == "lowest" ? 256 : 512);
+  webkit_network_session_set_memory_pressure_settings(mp);
+  webkit_memory_pressure_settings_free(mp);
+
+  std::string wd = dataDir() + "/webkit", cd = cacheDir() + "/webkit";
+  g_mkdir_with_parents(wd.c_str(), 0700); g_mkdir_with_parents(cd.c_str(), 0700);
+  netNormal = webkit_network_session_new(wd.c_str(), cd.c_str());
+  netPrivate = webkit_network_session_new_ephemeral();
+  setupNet(netNormal, false);
+  setupNet(netPrivate, true);
+  store = webkit_user_content_filter_store_new((cacheDir() + "/filters").c_str());
+}
+
+static void applyNetworkPolicies() {
+  WebKitCookieAcceptPolicy pol = WEBKIT_COOKIE_POLICY_ACCEPT_NO_THIRD_PARTY;
+  std::string c = S.str("cookies");
+  if (c == "all") pol = WEBKIT_COOKIE_POLICY_ACCEPT_ALWAYS; else if (c == "none") pol = WEBKIT_COOKIE_POLICY_ACCEPT_NEVER;
+  std::string pt = S.str("proxyType"), host = S.str("proxyHost"); int port = (int)S.num("proxyPort");
+  for (WebKitNetworkSession* n : {B->netNormal, B->netPrivate}) {
+    if (!n) { continue; }
+    webkit_cookie_manager_set_accept_policy(webkit_network_session_get_cookie_manager(n), pol);
+    if ((pt == "http" || pt == "socks5") && !host.empty() && port > 0) {
+      std::string uri = (pt == "socks5" ? "socks5h://" : "http://") + host + ":" + std::to_string(port);
+      WebKitNetworkProxySettings* ps = webkit_network_proxy_settings_new(uri.c_str(), nullptr);
+      webkit_network_session_set_proxy_settings(n, WEBKIT_NETWORK_PROXY_MODE_CUSTOM, ps);
+      webkit_network_proxy_settings_free(ps);
+    } else {
+      webkit_network_session_set_proxy_settings(n, WEBKIT_NETWORK_PROXY_MODE_DEFAULT, nullptr);
+    }
+  }
+}
+
+void Browser::applySettingsToWebKit() {
+  if (!wset) {
+    wset = webkit_settings_new();
+    webkit_settings_set_enable_developer_extras(wset, FALSE);
+    webkit_settings_set_javascript_can_open_windows_automatically(wset, TRUE);   // we gate popups ourselves (needs a click)
+    webkit_settings_set_enable_back_forward_navigation_gestures(wset, TRUE);
+    webkit_settings_set_enable_encrypted_media(wset, FALSE);
+    webkit_settings_set_enable_media_stream(wset, TRUE);
+    webkit_settings_set_enable_mediasource(wset, TRUE);
+    webkit_settings_set_enable_site_specific_quirks(wset, TRUE);
+    webkit_settings_set_enable_fullscreen(wset, TRUE);
+    webkit_settings_set_enable_write_console_messages_to_stdout(wset, FALSE);
+  }
+  std::string hw = S.str("hwAccel");
+  webkit_settings_set_hardware_acceleration_policy(wset, hw == "never" ? WEBKIT_HARDWARE_ACCELERATION_POLICY_NEVER : WEBKIT_HARDWARE_ACCELERATION_POLICY_ALWAYS);
+  webkit_settings_set_enable_smooth_scrolling(wset, S.on("smoothScroll"));
+  webkit_settings_set_enable_webrtc(wset, S.on("webrtc"));
+  webkit_settings_set_media_playback_requires_user_gesture(wset, S.on("blockAutoplay"));
+  webkit_settings_set_enable_page_cache(wset, S.on("pageCache"));
+  webkit_settings_set_minimum_font_size(wset, (guint32)S.num("minFont"));
+  WebKitWebContext* ctx = webkit_web_context_get_default();
+  webkit_web_context_set_spell_checking_enabled(ctx, S.on("spellcheck"));
+  webkit_web_context_set_cache_model(ctx, S.str("memoryMode") == "lowest" ? WEBKIT_CACHE_MODEL_DOCUMENT_VIEWER : WEBKIT_CACHE_MODEL_WEB_BROWSER);
+  applyNetworkPolicies();
+}
+
+// ---------------------------------------------------------------- shield / content rules
+void Browser::compileShield(std::function<void()> then) {
+  std::vector<std::string> allow;
+  for (auto& kv : Sites.v.o) if (kv.second.isObj() && kv.second.find("shield") && !kv.second.boolean("shield", true)) allow.push_back(kv.first);
+  if (!S.on("shield")) {
+    filter = nullptr; filterReady = true; rebuildContentRules();
+    if (then) then();
+    auto q = std::move(afterFilter); afterFilter.clear();
+    for (auto& f : q) f();
+    return;
+  }
+  std::string json = shieldRulesJson(allow, S.on("blockBanners"), configDir() + "/blocklist.txt");
+  std::string id = "wisdom-" + std::string(g_compute_checksum_for_string(G_CHECKSUM_SHA1, json.c_str(), -1));
+  struct Ctx { std::string id; std::function<void()> then; };
+  Ctx* c = new Ctx{id, then};
+  GBytes* bytes = g_bytes_new(json.data(), json.size());
+  webkit_user_content_filter_store_save(store, id.c_str(), bytes, nullptr, [](GObject* o, GAsyncResult* r, gpointer d) {
+    Ctx* c = (Ctx*)d; GError* e = nullptr;
+    WebKitUserContentFilter* f = webkit_user_content_filter_store_save_finish(WEBKIT_USER_CONTENT_FILTER_STORE(o), r, &e);
+    if (e) { g_warning("wisdom: could not compile the blocker rules: %s", e->message); g_error_free(e); }
+    std::string old = B->filterId;
+    B->filter = f; B->filterId = c->id; B->filterReady = true;
+    if (!old.empty() && old != c->id) webkit_user_content_filter_store_remove(B->store, old.c_str(), nullptr, nullptr, nullptr);
+    B->rebuildContentRules();
+    if (c->then) c->then();
+    auto q = std::move(B->afterFilter); B->afterFilter.clear();
+    for (auto& fn : q) fn();
+    delete c;
+  }, c);
+  g_bytes_unref(bytes);
+}
+
+static std::vector<std::string> patternsFor(const std::string& host) {
+  return {"*://*." + host + "/*"};
+}
+
+void Browser::applyContent(WebKitUserContentManager* ucm, bool priv, int tabId) {
+  (void)priv; (void)tabId;
+  webkit_user_content_manager_remove_all_filters(ucm);
+  webkit_user_content_manager_remove_all_scripts(ucm);
+  webkit_user_content_manager_remove_all_style_sheets(ucm);
+  if (filter && S.on("shield")) webkit_user_content_manager_add_filter(ucm, filter);
+
+  if (S.on("gpc")) {
+    WebKitUserScript* s = webkit_user_script_new(JS::kGpc, WEBKIT_USER_CONTENT_INJECT_ALL_FRAMES, WEBKIT_USER_SCRIPT_INJECT_AT_DOCUMENT_START, nullptr, nullptr);
+    webkit_user_content_manager_add_script(ucm, s); webkit_user_script_unref(s);
+  }
+  if (S.on("referrerTrim")) {
+    const char* src = "try{var m=document.createElement('meta');m.name='referrer';m.content='same-origin';document.documentElement.appendChild(m);}catch(e){}";
+    WebKitUserScript* s = webkit_user_script_new(src, WEBKIT_USER_CONTENT_INJECT_ALL_FRAMES, WEBKIT_USER_SCRIPT_INJECT_AT_DOCUMENT_START, nullptr, nullptr);
+    webkit_user_content_manager_add_script(ucm, s); webkit_user_script_unref(s);
+  }
+  if (S.on("savePasswords") || S.on("backspaceBack")) {
+    WebKitUserScript* s = webkit_user_script_new_for_world(JS::kForms, WEBKIT_USER_CONTENT_INJECT_ALL_FRAMES, WEBKIT_USER_SCRIPT_INJECT_AT_DOCUMENT_END, JS::kWorld, nullptr, nullptr);
+    webkit_user_content_manager_add_script(ucm, s); webkit_user_script_unref(s);
+  }
+  // dark pages + backspace flag
+  J cfg = J::obj(); J hosts = J::arr(), except = J::arr();
+  for (auto& kv : Sites.v.o) if (kv.second.isObj() && kv.second.find("darken")) (kv.second.boolean("darken") ? hosts : except).push(J(kv.first));
+  cfg["all"] = S.on("darkenPages"); cfg["hosts"] = hosts; cfg["except"] = except; cfg["backspace"] = S.on("backspaceBack");
+  std::string dyn = JS::kDynamic; size_t p = dyn.find("%CFG%"); dyn.replace(p, 5, cfg.dump());
+  WebKitUserScript* ds = webkit_user_script_new_for_world(dyn.c_str(), WEBKIT_USER_CONTENT_INJECT_ALL_FRAMES, WEBKIT_USER_SCRIPT_INJECT_AT_DOCUMENT_END, JS::kWorld, nullptr, nullptr);
+  webkit_user_content_manager_add_script(ucm, ds); webkit_user_script_unref(ds);
+
+  // per-site hidden elements and custom CSS
+  for (auto& kv : Sites.v.o) {
+    if (!kv.second.isObj()) continue;
+    std::string css;
+    if (const J* h = kv.second.find("hide")) for (auto& s : h->a) if (s.isStr()) css += s.s + "{display:none!important}\n";
+    css += kv.second.str("css");
+    if (css.empty()) continue;
+    auto pats = patternsFor(kv.first);
+    std::vector<const char*> allow; for (auto& s : pats) allow.push_back(s.c_str()); allow.push_back(nullptr);
+    WebKitUserStyleSheet* ss = webkit_user_style_sheet_new(css.c_str(), WEBKIT_USER_CONTENT_INJECT_ALL_FRAMES, WEBKIT_USER_STYLE_LEVEL_USER, allow.data(), nullptr);
+    webkit_user_content_manager_add_style_sheet(ucm, ss); webkit_user_style_sheet_unref(ss);
+  }
+}
+
+void Browser::rebuildContentRules() {
+  for (Tab* t : tabs) if (t->ucm) applyContent(t->ucm, t->priv, t->id);
+}
+
+// ---------------------------------------------------------------- theme / css
+static gboolean baseDark = FALSE;
+static bool baseDarkSet = false;
+
+void Browser::applyTheme() {
+  if (!gtkSettings) return;
+  if (!baseDarkSet) { g_object_get(gtkSettings, "gtk-application-prefer-dark-theme", &baseDark, nullptr); baseDarkSet = true; }
+  std::string th = S.str("theme");
+  if (th == "dark") g_object_set(gtkSettings, "gtk-application-prefer-dark-theme", TRUE, nullptr);
+  else if (th == "light") g_object_set(gtkSettings, "gtk-application-prefer-dark-theme", FALSE, nullptr);
+  else g_object_set(gtkSettings, "gtk-application-prefer-dark-theme", baseDark, nullptr);   // follow the system
+  if (win) {   // is the system theme dark? ask the theme itself
+    GdkRGBA c; GtkStyleContext* sc = gtk_widget_get_style_context(win);
+    if (th == "dark") systemDark = true;
+    else if (th == "light") systemDark = false;
+    else if (gtk_style_context_lookup_color(sc, "theme_bg_color", &c)) systemDark = (0.2126 * c.red + 0.7152 * c.green + 0.0722 * c.blue) < 0.5;
+  }
+  double sc2 = S.num("uiScale"); if (sc2 < 0.5) sc2 = 1;
+  static int baseDpi = 0;
+  if (!baseDpi) { g_object_get(gtkSettings, "gtk-xft-dpi", &baseDpi, nullptr); if (baseDpi <= 0) baseDpi = 96 * 1024; }
+  g_object_set(gtkSettings, "gtk-xft-dpi", (int)(baseDpi * sc2), nullptr);
+}
+
+void Browser::applyCss() {
+  if (!css) {
+    css = gtk_css_provider_new();
+    gtk_style_context_add_provider_for_display(gdk_display_get_default(), GTK_STYLE_PROVIDER(css), GTK_STYLE_PROVIDER_PRIORITY_APPLICATION);
+  }
+  std::string acc = S.str("accent");
+  bool ok = acc.size() == 7 && acc[0] == '#'; for (size_t i = 1; ok && i < 7; i++) ok = isxdigit((unsigned char)acc[i]);
+  if (!ok) acc = "#4f7cff";
+  bool roomy = S.on("roomyTabs");
+  std::string c = "@define-color wz_accent " + acc + ";\n";
+  c += R"CSS(
+.wz-sidebar { background-color: alpha(@theme_fg_color, 0.035); }
+.tabrow { padding: PADpx 9px; border-radius: 9px; margin: 1px 6px; min-height: 20px; }
+.tabrow.pinned { padding: 8px; margin: 2px; }
+.tabrow:hover { background-color: alpha(@theme_fg_color, 0.07); }
+.tabrow.active { background-color: alpha(@wz_accent, 0.20); }
+.tabrow.active label { color: @wz_accent; font-weight: 600; }
+.tabrow.asleep image, .tabrow.asleep label { opacity: 0.5; }
+.tabrow.loading label { font-style: italic; }
+.hc .tabrow label { color: @theme_fg_color; }
+.tabrow .tabclose { opacity: 0; min-height: 18px; min-width: 18px; padding: 0; margin: 0; border-radius: 9px; }
+.tabrow:hover .tabclose { opacity: 1; }
+.tabrow.pinned .tabclose { opacity: 0; min-width: 0; min-height: 0; }
+.wz-card { border-radius: 11px; margin: 0 8px 8px 0; box-shadow: 0 0 0 1px alpha(@theme_fg_color, 0.10); }
+.wz-bar { background-color: alpha(@wz_accent, 0.13); padding: 6px 12px; border-bottom: 1px solid alpha(@theme_fg_color, 0.10); }
+.wz-find { padding: 6px 10px; background-color: alpha(@theme_fg_color, 0.05); border-top: 1px solid alpha(@theme_fg_color, 0.10); }
+.wz-bm { padding: 2px 6px; min-height: 20px; }
+.wz-bmbar { padding: 2px 8px; border-bottom: 1px solid alpha(@theme_fg_color, 0.08); }
+.spacebtn { min-width: 16px; min-height: 16px; padding: 0; border-radius: 8px; margin: 4px 3px; border: 2px solid transparent; }
+.spacebtn.cur { border-color: alpha(@theme_fg_color, 0.55); }
+entry progress { background-color: @wz_accent; min-height: 2px; }
+.wz-sug row { padding: 6px 10px; }
+.wz-switch { padding: 10px; }
+.wz-hover { background: transparent; }
+.wz-shieldoff { color: alpha(@theme_fg_color, 0.45); }
+.wz-title { font-weight: 600; }
+)CSS";
+  size_t p = c.find("PAD"); c.replace(p, 3, roomy ? "11" : "6");
+  for (size_t i = 0; i < S.v["spaces"].a.size(); i++) {
+    std::string col = S.v["spaces"].a[i].str("color", "#4f7cff");
+    bool good = col.size() == 7 && col[0] == '#'; for (size_t k = 1; good && k < 7; k++) good = isxdigit((unsigned char)col[k]);
+    if (!good) col = "#4f7cff";
+    c += ".spc" + std::to_string(i) + " { background-color: " + col + "; }\n";
+  }
+  gtk_css_provider_load_from_string(css, c.c_str());
+}
+
+void Browser::applySettingChange(const std::string& key) {
+  static const std::set<std::string> content = {"shield", "blockBanners"};
+  static const std::set<std::string> rules = {"gpc", "referrerTrim", "savePasswords", "backspaceBack", "darkenPages"};
+  static const std::set<std::string> looks = {"accent", "roomyTabs", "theme", "uiScale", "spaces"};
+  static const std::set<std::string> layout = {"tabLayout", "sidebarAutoHide", "iconsOnly", "sidebarWidth", "pageCard", "showBookmarksBar", "bookmarksBarOnlyNewTab", "highContrastTabs", "dimSleeping", "pinsEverySpace"};
+  if (content.count(key)) compileShield();
+  if (rules.count(key)) rebuildContentRules();
+  if (looks.count(key)) { applyTheme(); applyCss(); refreshSpaces(); }
+  if (layout.count(key)) rebuildLayout();
+  if (key == "memoryMode" || key == "webrtc" || key == "blockAutoplay" || key == "hwAccel" || key == "smoothScroll" || key == "pageCache" ||
+      key == "minFont" || key == "spellcheck" || key == "cookies" || key.compare(0, 5, "proxy") == 0) applySettingsToWebKit();
+  if (key == "sleepTabs" || key == "sleepMinutes") tickSleep();
+}
+
+}  // namespace W

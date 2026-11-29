@@ -1,0 +1,27 @@
+.TH WISDOM 1 "2026" "Wisdom 0.1" "User Commands"
+.SH NAME
+wisdom \- a fast, private, memory-light web browser
+.SH SYNOPSIS
+.B wisdom
+[\fB\-\-private\fR] [\fB\-\-profile\fR \fINAME\fR] [\fIURL\fR...]
+.SH OPTIONS
+.TP
+.B \-\-private
+Start with a private tab (kept in memory, never written to disk).
+.TP
+.BI \-\-profile " NAME"
+Use a separate set of settings, history and cookies.
+.TP
+.B \-\-version
+Print the version and exit.
+.SH FILES
+.TP
+.I ~/.config/wisdom/
+Settings, bookmarks, per-site preferences, optional blocklist.txt.
+.TP
+.I ~/.local/share/wisdom/
+History and web data.
+.SH PRIVACY
+Wisdom sends no telemetry and checks for no updates. Passwords are stored only in the system keyring.
+.SH SEE ALSO
+https://github.com/OWNER/wisdom
