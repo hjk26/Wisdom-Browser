@@ -1,5 +1,6 @@
 // Wisdom: actions, menu, application lifecycle, entry point.
 #include "app.h"
+#include "motion.h"
 #include <glib/gstdio.h>
 #include <algorithm>
 #include <cstring>
@@ -148,6 +149,7 @@ void Browser::startup(GApplication*) {
   gtkSettings = gtk_settings_get_default();
   makeSessions(); applySettingsToWebKit(); registerSchemes();
   setupActions();
+  Motion::apply();
   applyTheme(); applyCss();
   compileShield();
   tickSleep();
@@ -161,6 +163,7 @@ void Browser::activate() {
   if (start == "restore") loadSession();
   if (tabs.empty()) newTab(start == "home" ? S.str("homePage") : "wisdom://newtab", true);
   gtk_window_present(GTK_WINDOW(win));
+  g_timeout_add(1500, [](gpointer) -> gboolean { Motion::markReady(); return G_SOURCE_REMOVE; }, nullptr);
   auto pend = std::move(pendingOpen); pendingOpen.clear();
   for (auto& p : pend) openUrls(p.second);
 }

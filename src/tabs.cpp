@@ -1,5 +1,6 @@
 // Wisdom browser core, part 2: tabs, sidebar, spaces, split view, sleeping, session.
 #include "app.h"
+#include "motion.h"
 #include <glib/gstdio.h>
 #include <algorithm>
 
@@ -68,7 +69,8 @@ void Browser::makeRow(Tab* t) {
   gtk_widget_add_css_class(t->closeBtn, "flat"); gtk_widget_add_css_class(t->closeBtn, "tabclose");
   gtk_box_append(GTK_BOX(row), t->icon); gtk_box_append(GTK_BOX(row), t->label);
   gtk_box_append(GTK_BOX(row), t->audio); gtk_box_append(GTK_BOX(row), t->closeBtn);
-  t->row = g_object_ref_sink(row);
+  t->row = row;
+  t->rev = g_object_ref_sink(Motion::makeRevealer(row, false));
   int id = t->id;
 
   GtkGesture* g = gtk_gesture_click_new();
@@ -122,19 +124,38 @@ void Browser::updateRow(Tab* t) {
 
 void Browser::refreshSidebar() {
   if (!tabsBox || !pinnedFlow) return;
-  for (Tab* t : tabs) {
-    if (!t->row) continue;
-    GtkWidget* p = gtk_widget_get_parent(t->row);
-    if (!p) continue;
-    if (t->inFlow) gtk_flow_box_remove(GTK_FLOW_BOX(pinnedFlow), t->row);
-    else gtk_box_remove(GTK_BOX(tabsBox), t->row);
-    t->inFlow = false;
-  }
-  bool anyPin = false;
   auto vis = inSpace();
-  for (Tab* t : vis) if (t->pinned) { gtk_flow_box_append(GTK_FLOW_BOX(pinnedFlow), t->row); t->inFlow = true; anyPin = true; }
-  for (Tab* t : vis) if (!t->pinned) gtk_box_append(GTK_BOX(tabsBox), t->row);
-  gtk_widget_set_visible(pinnedFlow, anyPin);
+  auto wantFlow = [&](Tab* t) { return std::find(vis.begin(), vis.end(), t) != vis.end() && t->pinned; };
+  auto wantBox = [&](Tab* t) { return std::find(vis.begin(), vis.end(), t) != vis.end() && !t->pinned; };
+  // take out rows that are in the wrong place
+  for (Tab* t : tabs) {
+    if (!t->rev || !gtk_widget_get_parent(t->rev)) continue;
+    if (t->inFlow ? !wantFlow(t) : !wantBox(t)) {
+      if (t->inFlow) gtk_flow_box_remove(GTK_FLOW_BOX(pinnedFlow), t->rev); else gtk_box_remove(GTK_BOX(tabsBox), t->rev);
+      t->inFlow = false;
+    }
+  }
+  // pinned: icons in a flow box (rebuilt only when the order differs)
+  std::vector<Tab*> pins; for (Tab* t : vis) if (t->pinned) pins.push_back(t);
+  bool same = true; { size_t i = 0; for (GtkWidget* c = gtk_widget_get_first_child(pinnedFlow); c; c = gtk_widget_get_next_sibling(c)) {
+      GtkWidget* in = gtk_flow_box_child_get_child(GTK_FLOW_BOX_CHILD(c)); if (i >= pins.size() || pins[i]->rev != in) { same = false; break; } i++; }
+    if (i != pins.size()) same = false; }
+  if (!same) {
+    for (Tab* t : tabs) if (t->inFlow && t->rev && gtk_widget_get_parent(t->rev)) { gtk_flow_box_remove(GTK_FLOW_BOX(pinnedFlow), t->rev); t->inFlow = false; }
+    for (Tab* t : pins) { gtk_flow_box_append(GTK_FLOW_BOX(pinnedFlow), t->rev); t->inFlow = true; }
+  }
+  // normal tabs: add what is missing, reorder only when the order differs (keeps rows that are animating out in place)
+  GtkWidget* prev = nullptr;
+  for (Tab* t : vis) {
+    if (t->pinned) continue;
+    if (!gtk_widget_get_parent(t->rev)) { gtk_box_append(GTK_BOX(tabsBox), t->rev); t->inFlow = false; }
+    prev = t->rev;
+  }
+  std::vector<GtkWidget*> actual; for (GtkWidget* c = gtk_widget_get_first_child(tabsBox); c; c = gtk_widget_get_next_sibling(c)) for (Tab* t : vis) if (!t->pinned && t->rev == c) actual.push_back(c);
+  std::vector<GtkWidget*> wanted; for (Tab* t : vis) if (!t->pinned) wanted.push_back(t->rev);
+  if (actual != wanted) { GtkWidget* p = nullptr; for (GtkWidget* w : wanted) { gtk_box_reorder_child_after(GTK_BOX(tabsBox), w, p); p = w; } }
+  (void)prev;
+  gtk_widget_set_visible(pinnedFlow, !pins.empty());
   for (Tab* t : tabs) updateRow(t);
 }
 
@@ -186,6 +207,7 @@ Tab* Browser::newTab(const std::string& url, bool select, bool priv, int sp, boo
     tabs.insert(it == tabs.end() ? tabs.end() : it + 1, t);
   } else tabs.push_back(t);
   refreshSidebar();
+  if (t->rev && gtk_widget_get_parent(t->rev) && !t->inFlow) Motion::enter(t->rev);
   if (select) selectTab(t);
   saveSession();
   return t;
@@ -227,9 +249,13 @@ void Browser::closeTab(Tab* t, bool remember) {
   mru.erase(std::remove(mru.begin(), mru.end(), t->id), mru.end());
   bool wasPriv = t->priv;
   destroyView(t);
-  if (t->row) {
-    if (gtk_widget_get_parent(t->row)) { if (t->inFlow) gtk_flow_box_remove(GTK_FLOW_BOX(pinnedFlow), t->row); else gtk_box_remove(GTK_BOX(tabsBox), t->row); }
-    g_object_unref(t->row); t->row = nullptr;
+  if (t->rev) {
+    GtkWidget* rev = t->rev; bool flow = t->inFlow; GtkWidget* fl = pinnedFlow; GtkWidget* bx = tabsBox;
+    Motion::leave(rev, [rev, flow, fl, bx]() {
+      if (gtk_widget_get_parent(rev)) { if (flow) gtk_flow_box_remove(GTK_FLOW_BOX(fl), rev); else gtk_box_remove(GTK_BOX(bx), rev); }
+      g_object_unref(rev);
+    });
+    t->rev = nullptr; t->row = nullptr;
   }
   if (t->page) gtk_stack_remove(GTK_STACK(stack), t->page);
   if (t->state) g_bytes_unref(t->state);
@@ -264,7 +290,7 @@ void Browser::selectTab(Tab* t) {
   Tab* owner = splitOwnerOf(t);
   Tab* shown = owner ? owner : t;
   if (shown != t) ensureView(shown);
-  gtk_stack_set_visible_child_name(GTK_STACK(stack), ("t" + std::to_string(shown->id)).c_str());
+  Motion::showPage(stack, ("t" + std::to_string(shown->id)).c_str(), old && old->space != t->space ? (t->space > old->space ? -1 : 1) : 0);
   if (old && old != t) updateRow(old);
   updateRow(t);
   showFind(false);

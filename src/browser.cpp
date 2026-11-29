@@ -1,5 +1,6 @@
 // Wisdom browser core, part 1: sessions, privacy configuration, WebKit settings, theme.
 #include "app.h"
+#include "motion.h"
 #include <glib/gstdio.h>
 #include <algorithm>
 #include <cstring>
@@ -194,6 +195,7 @@ void Browser::applyCss() {
   if (!css) {
     css = gtk_css_provider_new();
     gtk_style_context_add_provider_for_display(gdk_display_get_default(), GTK_STYLE_PROVIDER(css), GTK_STYLE_PROVIDER_PRIORITY_APPLICATION);
+    if (getenv("WISDOM_DEBUG")) g_signal_connect(css, "parsing-error", G_CALLBACK(+[](GtkCssProvider*, GtkCssSection* sec, GError* e, gpointer) { char* s = gtk_css_section_to_string(sec); fprintf(stderr, "css: %s: %s\n", s, e->message); g_free(s); }), nullptr);
   }
   std::string acc = S.str("accent");
   bool ok = acc.size() == 7 && acc[0] == '#'; for (size_t i = 1; ok && i < 7; i++) ok = isxdigit((unsigned char)acc[i]);
@@ -202,7 +204,8 @@ void Browser::applyCss() {
   std::string c = "@define-color wz_accent " + acc + ";\n";
   c += R"CSS(
 .wz-sidebar { background-color: alpha(@theme_fg_color, 0.035); }
-.tabrow { padding: PADpx 9px; border-radius: 9px; margin: 1px 6px; min-height: 20px; }
+.tabrow { padding: PADpx 9px; border-radius: 9px; margin: 1px 6px; min-height: 20px; transition: background-color 130ms ease-out; }
+.tabrow label { transition: color 130ms ease-out; }
 .tabrow.pinned { padding: 8px; margin: 2px; }
 .tabrow:hover { background-color: alpha(@theme_fg_color, 0.07); }
 .tabrow.active { background-color: alpha(@wz_accent, 0.20); }
@@ -210,7 +213,7 @@ void Browser::applyCss() {
 .tabrow.asleep image, .tabrow.asleep label { opacity: 0.5; }
 .tabrow.loading label { font-style: italic; }
 .hc .tabrow label { color: @theme_fg_color; }
-.tabrow .tabclose { opacity: 0; min-height: 18px; min-width: 18px; padding: 0; margin: 0; border-radius: 9px; }
+.tabrow .tabclose { transition: opacity 120ms ease-out; opacity: 0; min-height: 18px; min-width: 18px; padding: 0; margin: 0; border-radius: 9px; }
 .tabrow:hover .tabclose { opacity: 1; }
 .tabrow.pinned .tabclose { opacity: 0; min-width: 0; min-height: 0; }
 .wz-card { border-radius: 11px; margin: 0 8px 8px 0; box-shadow: 0 0 0 1px alpha(@theme_fg_color, 0.10); }
@@ -218,14 +221,21 @@ void Browser::applyCss() {
 .wz-find { padding: 6px 10px; background-color: alpha(@theme_fg_color, 0.05); border-top: 1px solid alpha(@theme_fg_color, 0.10); }
 .wz-bm { padding: 2px 6px; min-height: 20px; }
 .wz-bmbar { padding: 2px 8px; border-bottom: 1px solid alpha(@theme_fg_color, 0.08); }
-.spacebtn { min-width: 16px; min-height: 16px; padding: 0; border-radius: 8px; margin: 4px 3px; border: 2px solid transparent; }
+.spacebtn { transition: border-color 150ms ease-out, transform 140ms cubic-bezier(0.2, 0, 0, 1); min-width: 16px; min-height: 16px; padding: 0; border-radius: 8px; margin: 4px 3px; border: 2px solid transparent; }
 .spacebtn.cur { border-color: alpha(@theme_fg_color, 0.55); }
+.spacebtn:hover { transform: scale(1.2); }
+.spacebtn:active { transform: scale(0.9); }
 entry progress { background-color: @wz_accent; min-height: 2px; }
 .wz-sug row { padding: 6px 10px; }
 .wz-switch { padding: 10px; }
 .wz-hover { background: transparent; }
 .wz-shieldoff { color: alpha(@theme_fg_color, 0.45); }
 .wz-title { font-weight: 600; }
+@keyframes wz-pop { from { opacity: 0; transform: translateY(-5px); } to { opacity: 1; transform: none; } }
+@keyframes wz-fade { from { opacity: 0.25; } to { opacity: 1; } }
+.wz-in { animation: wz-fade 110ms ease-out; }
+popover > contents { animation: wz-pop 150ms cubic-bezier(0.2, 0, 0, 1); }
+button { transition: background-color 110ms ease-out, opacity 110ms ease-out; }
 )CSS";
   size_t p = c.find("PAD"); c.replace(p, 3, roomy ? "11" : "6");
   for (size_t i = 0; i < S.v["spaces"].a.size(); i++) {
@@ -242,6 +252,7 @@ void Browser::applySettingChange(const std::string& key) {
   static const std::set<std::string> rules = {"gpc", "referrerTrim", "savePasswords", "backspaceBack", "darkenPages"};
   static const std::set<std::string> looks = {"accent", "roomyTabs", "theme", "uiScale", "spaces"};
   static const std::set<std::string> layout = {"tabLayout", "sidebarAutoHide", "iconsOnly", "sidebarWidth", "pageCard", "showBookmarksBar", "bookmarksBarOnlyNewTab", "highContrastTabs", "dimSleeping", "pinsEverySpace"};
+  if (key == "reduceMotion") Motion::apply();
   if (content.count(key)) compileShield();
   if (rules.count(key)) rebuildContentRules();
   if (looks.count(key)) { applyTheme(); applyCss(); refreshSpaces(); }

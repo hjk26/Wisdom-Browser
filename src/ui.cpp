@@ -1,5 +1,6 @@
 // Wisdom browser core, part 4: window, layout, address bar, find, switcher, bars, shortcuts.
 #include "app.h"
+#include "motion.h"
 #include <libsoup/soup.h>
 #include <glib/gstdio.h>
 #include <algorithm>
@@ -14,8 +15,8 @@ static unsigned toastGen = 0;
 void Browser::clearBar(const std::string& key) {
   auto& m = bars(); auto it = m.find(key);
   if (it == m.end()) return;
-  if (gtk_widget_get_parent(it->second) == barBox) gtk_box_remove(GTK_BOX(barBox), it->second);
-  m.erase(it);
+  GtkWidget* rev = it->second; GtkWidget* bx = barBox; m.erase(it);
+  Motion::leave(rev, [rev, bx]() { if (gtk_widget_get_parent(rev) == bx) gtk_box_remove(GTK_BOX(bx), rev); g_object_unref(rev); });
 }
 
 void Browser::showBar(const std::string& msg, const std::vector<std::pair<std::string, std::function<void()>>>& buttons, const std::string& key) {
@@ -23,6 +24,7 @@ void Browser::showBar(const std::string& msg, const std::vector<std::pair<std::s
   if (!key.empty()) clearBar(key);
   GtkWidget* row = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 8);
   gtk_widget_add_css_class(row, "wz-bar");
+  GtkWidget* rev = Motion::makeRevealer(row, false);
   GtkWidget* l = gtk_label_new(msg.c_str());
   gtk_label_set_xalign(GTK_LABEL(l), 0); gtk_widget_set_hexpand(l, TRUE); gtk_label_set_ellipsize(GTK_LABEL(l), PANGO_ELLIPSIZE_END);
   gtk_box_append(GTK_BOX(row), l);
@@ -35,11 +37,11 @@ void Browser::showBar(const std::string& msg, const std::vector<std::pair<std::s
   if (key != "toast") {
     GtkWidget* x = gtk_button_new_from_icon_name("window-close-symbolic"); gtk_widget_add_css_class(x, "flat");
     std::string k = key;
-    conn<void>(x, "clicked", [this, k, row]() { if (k.empty()) { if (gtk_widget_get_parent(row) == barBox) gtk_box_remove(GTK_BOX(barBox), row); } else clearBar(k); });
+    conn<void>(x, "clicked", [this, k, rev]() { if (k.empty()) { GtkWidget* bx = barBox; g_object_ref(rev); Motion::leave(rev, [rev, bx]() { if (gtk_widget_get_parent(rev) == bx) gtk_box_remove(GTK_BOX(bx), rev); g_object_unref(rev); }); } else clearBar(k); });
     gtk_box_append(GTK_BOX(row), x);
   }
-  gtk_box_append(GTK_BOX(barBox), row);
-  if (!key.empty()) bars()[key] = row;
+  gtk_box_append(GTK_BOX(barBox), rev); Motion::enter(rev);
+  if (!key.empty()) bars()[key] = g_object_ref(rev);
   if (key == "toast") {
     unsigned my = ++toastGen;
     g_timeout_add_seconds(4, [](gpointer p) -> gboolean { if (B && toastGen == GPOINTER_TO_UINT(p)) B->clearBar("toast"); return G_SOURCE_REMOVE; }, GUINT_TO_POINTER(my));
@@ -114,8 +116,8 @@ void Browser::updateBookmarksBar() {
 // ------------------------------------------------------------------ find
 void Browser::showFind(bool show) {
   if (!findBar) return;
-  bool was = gtk_widget_get_visible(findBar);
-  gtk_widget_set_visible(findBar, show);
+  bool was = gtk_revealer_get_reveal_child(GTK_REVEALER(findRev));
+  gtk_revealer_set_reveal_child(GTK_REVEALER(findRev), show);
   if (show) { gtk_widget_grab_focus(findEntry); gtk_editable_select_region(GTK_EDITABLE(findEntry), 0, -1); }
   else if (was) {
     if (cur && cur->wv) { webkit_find_controller_search_finish(webkit_web_view_get_find_controller(cur->wv)); gtk_widget_grab_focus(GTK_WIDGET(cur->wv)); }
@@ -125,7 +127,7 @@ void Browser::showFind(bool show) {
 void Browser::findNext(bool fwd) {
   if (!cur || !cur->wv) return;
   WebKitFindController* fc = webkit_web_view_get_find_controller(cur->wv);
-  if (!gtk_widget_get_visible(findBar)) { showFind(true); return; }
+  if (!gtk_revealer_get_reveal_child(GTK_REVEALER(findRev))) { showFind(true); return; }
   if (fwd) webkit_find_controller_search_next(fc); else webkit_find_controller_search_previous(fc);
 }
 
@@ -311,7 +313,7 @@ void Browser::rebuildLayout() {
     gtk_overlay_set_child(GTK_OVERLAY(ov), content);
     GtkWidget* rev = gtk_revealer_new();
     gtk_revealer_set_transition_type(GTK_REVEALER(rev), right ? GTK_REVEALER_TRANSITION_TYPE_SLIDE_LEFT : GTK_REVEALER_TRANSITION_TYPE_SLIDE_RIGHT);
-    gtk_revealer_set_transition_duration(GTK_REVEALER(rev), S.on("reduceMotion") ? 0 : 160);
+    gtk_revealer_set_transition_duration(GTK_REVEALER(rev), 160);
     gtk_revealer_set_child(GTK_REVEALER(rev), sideFrame); gtk_revealer_set_reveal_child(GTK_REVEALER(rev), FALSE);
     gtk_widget_set_halign(rev, right ? GTK_ALIGN_END : GTK_ALIGN_START);
     gtk_overlay_add_overlay(GTK_OVERLAY(ov), rev); sideRev = rev;
@@ -483,7 +485,7 @@ void Browser::buildWindow() {
   GtkWidget* fClose = gtk_button_new_from_icon_name("window-close-symbolic");
   for (GtkWidget* b : {fPrev, fNext, fClose}) gtk_widget_add_css_class(b, "flat");
   gtk_box_append(GTK_BOX(findBar), findEntry); gtk_box_append(GTK_BOX(findBar), fPrev); gtk_box_append(GTK_BOX(findBar), fNext); gtk_box_append(GTK_BOX(findBar), findCount); gtk_box_append(GTK_BOX(findBar), fClose);
-  gtk_widget_set_visible(findBar, FALSE);
+  findRev = Motion::makeRevealer(findBar, false); gtk_revealer_set_reveal_child(GTK_REVEALER(findRev), FALSE);
   conn<void>(findEntry, "search-changed", [this]() {
     if (!cur || !cur->wv) return;
     const char* t = gtk_editable_get_text(GTK_EDITABLE(findEntry));
@@ -496,7 +498,7 @@ void Browser::buildWindow() {
   conn<void>(fPrev, "clicked", [this]() { findNext(false); });
   conn<void>(fNext, "clicked", [this]() { findNext(true); });
   conn<void>(fClose, "clicked", [this]() { showFind(false); });
-  gtk_box_append(GTK_BOX(content), barBox); gtk_box_append(GTK_BOX(content), barScroll); gtk_box_append(GTK_BOX(content), pageOverlay); gtk_box_append(GTK_BOX(content), findBar);
+  gtk_box_append(GTK_BOX(content), barBox); gtk_box_append(GTK_BOX(content), barScroll); gtk_box_append(GTK_BOX(content), pageOverlay); gtk_box_append(GTK_BOX(content), findRev);
 
   // switcher popover
   switcher = gtk_popover_new(); gtk_widget_set_parent(switcher, content);

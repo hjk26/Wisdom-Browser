@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+- Animations: tab fade, space slide, tab rows that open and close smoothly, find bar and notification bars that slide, popovers that fade in, hover/press feedback, new-tab entrance. Only opacity/transform/revealer motion, nothing runs when idle, and a governor switches page transitions off if frames come late. Honours "Reduce animations" and the system setting.
+- Fixed: shared-process mode passed a network session together with a related view (WebKit warning).
+
 ## 0.1.1 — 2026-11-29
 - Single-file build (`make dist`): launcher with the browser inside; checks GTK 4 / WebKitGTK 6 and installs them with permission (apt, dnf, pacman, zypper).
 - Lower glibc requirement; shared web process is now the default memory mode.

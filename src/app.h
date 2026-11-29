@@ -40,7 +40,7 @@ struct Tab {
   WebKitWebView* wv = nullptr;
   WebKitUserContentManager* ucm = nullptr;
   GBytes* state = nullptr;      // serialized session state while asleep
-  GtkWidget *page = nullptr, *row = nullptr, *icon = nullptr, *label = nullptr, *audio = nullptr, *closeBtn = nullptr;
+  GtkWidget *page = nullptr, *row = nullptr, *rev = nullptr, *icon = nullptr, *label = nullptr, *audio = nullptr, *closeBtn = nullptr;
   bool inFlow = false;          // row currently in the pinned container
   bool splitOwner = false;      // owns the GtkPaned of a split pair
   GtkWidget* paned = nullptr;
@@ -57,7 +57,7 @@ struct Browser {
             *btnShield = nullptr, *btnStar = nullptr, *btnDl = nullptr, *btnSide = nullptr, *btnMenu = nullptr;
   GtkWidget *body = nullptr, *overlay = nullptr, *sideRev = nullptr, *sidebar = nullptr, *pinnedBox = nullptr, *tabsBox = nullptr, *tabsScroll = nullptr,
             *spaceBar = nullptr, *newTabBtn = nullptr, *content = nullptr, *stack = nullptr, *barBox = nullptr, *bmBar = nullptr,
-            *findBar = nullptr, *findEntry = nullptr, *findCount = nullptr, *hoverStrip = nullptr, *pinnedFlow = nullptr;
+            *findBar = nullptr, *findRev = nullptr, *findEntry = nullptr, *findCount = nullptr, *hoverStrip = nullptr, *pinnedFlow = nullptr;
   GtkWidget *sugPop = nullptr, *sugList = nullptr, *switcher = nullptr, *switcherEntry = nullptr, *switcherList = nullptr;
   GtkCssProvider *css = nullptr;
   GtkSettings* gtkSettings = nullptr; bool systemDark = false;

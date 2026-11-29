@@ -74,7 +74,7 @@ WebKitWebView* Browser::makeView(Tab* t, WebKitWebView* related) {
   if (!related && S.str("memoryMode") == "lowest")
     for (Tab* x : tabs) if (x->wv && x != t && x->priv == t->priv) { related = x->wv; break; }
   GtkWidget* w = related
-    ? GTK_WIDGET(g_object_new(WEBKIT_TYPE_WEB_VIEW, "network-session", net, "user-content-manager", t->ucm, "settings", wset, "related-view", related, nullptr))
+    ? GTK_WIDGET(g_object_new(WEBKIT_TYPE_WEB_VIEW, "user-content-manager", t->ucm, "settings", wset, "related-view", related, nullptr))  // the related view already carries the network session
     : GTK_WIDGET(g_object_new(WEBKIT_TYPE_WEB_VIEW, "network-session", net, "user-content-manager", t->ucm, "settings", wset, nullptr));
   gtk_widget_set_hexpand(w, TRUE); gtk_widget_set_vexpand(w, TRUE);
   t->wv = WEBKIT_WEB_VIEW(w);

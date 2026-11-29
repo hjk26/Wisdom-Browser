@@ -24,6 +24,9 @@ button.p{background:var(--accent);border-color:var(--accent);color:var(--on)}but
 .sw{position:relative;width:40px;height:23px;flex:none}.sw input{opacity:0;position:absolute;inset:0;margin:0;cursor:pointer;z-index:1}
 .sw i{position:absolute;inset:0;background:var(--line);border-radius:23px;transition:.15s}.sw i:after{content:"";position:absolute;left:3px;top:3px;width:17px;height:17px;border-radius:50%;background:#fff;transition:.15s;box-shadow:0 1px 3px rgba(0,0,0,.3)}
 .sw input:checked+i{background:var(--accent)}.sw input:checked+i:after{transform:translateX(17px)}
+@keyframes rise{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:none}}@keyframes fadein{from{opacity:0}to{opacity:1}}
+body{animation:fadein .16s ease-out both}
+button{transition:background .12s,transform .12s}button:active{transform:scale(.97)}
 .reduce *{transition:none!important;animation:none!important}
 )CSS";
 
@@ -90,10 +93,11 @@ static std::string newTab() {
   cfg["engineName"] = S.str("searchEngine");
   std::string h = head("New Tab") + "<style>" + css + R"CSS(
 body{min-height:100vh;display:flex;flex-direction:column;align-items:center;padding:0 20px}
-#clock{margin-top:13vh;font-size:64px;font-weight:200;letter-spacing:-2px}#date{color:var(--muted);margin-bottom:26px}
-form{width:min(620px,92vw)}form input{width:100%;font-size:17px;padding:14px 20px;border-radius:30px;box-shadow:var(--shadow)}
+#clock{margin-top:13vh;font-size:64px;font-weight:200;letter-spacing:-2px;animation:rise .5s cubic-bezier(.2,0,0,1) both}#date{color:var(--muted);margin-bottom:26px;animation:rise .5s .05s cubic-bezier(.2,0,0,1) both}
+form{width:min(620px,92vw);animation:rise .5s .1s cubic-bezier(.2,0,0,1) both}form input{width:100%;font-size:17px;padding:14px 20px;border-radius:30px;box-shadow:var(--shadow)}
 #tiles{display:grid;grid-template-columns:repeat(auto-fill,96px);gap:14px 18px;justify-content:center;margin:46px 0 40px;width:min(760px,94vw)}
-.t{display:flex;flex-direction:column;align-items:center;gap:7px;color:var(--fg);padding:10px 4px;border-radius:14px;text-decoration:none!important}.t:hover{background:color-mix(in srgb,var(--card) 80%,transparent)}
+.t{display:flex;flex-direction:column;align-items:center;gap:7px;color:var(--fg);padding:10px 4px;border-radius:14px;text-decoration:none!important;animation:rise .45s cubic-bezier(.2,0,0,1) both;transition:background .15s,transform .15s}.t:hover{background:color-mix(in srgb,var(--card) 80%,transparent);transform:translateY(-2px)}.t:active{transform:scale(.97)}
+.t:nth-child(1){animation-delay:.14s}.t:nth-child(2){animation-delay:.18s}.t:nth-child(3){animation-delay:.22s}.t:nth-child(4){animation-delay:.26s}.t:nth-child(5){animation-delay:.30s}.t:nth-child(6){animation-delay:.34s}.t:nth-child(n+7){animation-delay:.38s}
 .ic{width:50px;height:50px;border-radius:14px;background:var(--card);box-shadow:var(--shadow);display:grid;place-items:center;font-weight:600;font-size:20px;color:var(--accent);overflow:hidden}.ic img{width:28px;height:28px}
 .t span{font-size:12px;max-width:92px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 #priv{position:fixed;bottom:14px;color:var(--muted);font-size:12px}
