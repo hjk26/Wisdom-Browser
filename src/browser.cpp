@@ -285,8 +285,16 @@ void Browser::applyTint() {
   if (!good) col = "#4f7cff";
   int c[3]; for (int k = 0; k < 3; k++) c[k] = (int)strtol(col.substr(1 + 2 * k, 2).c_str(), nullptr, 16);
   const int base[3] = {255, 255, 255}, dbase[3] = {32, 32, 37};
-  double w = systemDark ? 0.17 : 0.33; char hex[16]; int o[3];
-  for (int k = 0; k < 3; k++) { int b = systemDark ? dbase[k] : base[k]; o[k] = (int)(c[k] * w + b * (1 - w) + 0.5); }
+  // Ask the window what colour its text is: light text means a dark theme. This is the truth even when
+  // the theme was chosen by the system and applyTheme() has not looked yet.
+  GdkRGBA fg; gtk_widget_get_color(win, &fg);
+  bool dark = (0.2126 * fg.red + 0.7152 * fg.green + 0.0722 * fg.blue) > 0.5;
+  static bool watching = false;
+  if (!watching && gtkSettings) { watching = true;
+    for (const char* p : {"notify::gtk-application-prefer-dark-theme", "notify::gtk-theme-name"})
+      g_signal_connect_swapped(gtkSettings, p, G_CALLBACK(+[](Browser* b) { g_idle_add([](gpointer q) -> gboolean { ((Browser*)q)->applyTint(); return G_SOURCE_REMOVE; }, b); }), this); }
+  double w = dark ? 0.17 : 0.33; char hex[16]; int o[3];
+  for (int k = 0; k < 3; k++) { int b = dark ? dbase[k] : base[k]; o[k] = (int)(c[k] * w + b * (1 - w) + 0.5); }
   snprintf(hex, sizeof hex, "#%02x%02x%02x", o[0], o[1], o[2]);
   std::string css = std::string("window.wz-tinted { background-color: ") + hex + "; transition: background-color 260ms ease-out; }\n"
     "window.wz-tinted headerbar { background: transparent; box-shadow: none; border-bottom: none; }\n"

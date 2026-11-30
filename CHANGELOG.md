@@ -1,6 +1,7 @@
 # Changelog
 
 ## Unreleased
+- Fixed: the window tint stayed light in a dark theme, making tab text unreadable. It now follows the real theme colours, including when the system switches theme.
 - Window takes the colour of the current space (title bar, column and gaps), fading when the space changes; off with "Colour the window with the space's colour".
 - Pinned tabs are three equal tiles; spaces show their first letter with a pill on the current one.
 - The selected tab's highlight is a single pill that glides between tabs on a spring.
