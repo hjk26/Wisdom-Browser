@@ -283,6 +283,7 @@ void Browser::navigate(Tab* t, const std::string& input, bool shift) {
 
 void Browser::go(const std::string& input, bool shift) {
   if (!cur) { newTab("wisdom://newtab"); }
+  if (input.find_first_not_of(" \t\n") == std::string::npos) { shake(addr); return; }
   navigate(cur, input, shift);
 }
 
@@ -526,6 +527,7 @@ void Browser::onDownload(WebKitDownload* d, bool priv) {
   WebKitURIRequest* rq = webkit_download_get_request(d);
   x->url = webkit_uri_request_get_uri(rq) ? webkit_uri_request_get_uri(rq) : ""; x->host = hostOf(x->url);
   dls.push_back(x);
+  flyDownload();
   (void)priv;
   conn<gboolean, const char*>(d, "decide-destination", [this, x](const char* suggested) -> gboolean {
     std::string name = sanitizeName(suggested ? suggested : "download");

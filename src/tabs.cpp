@@ -57,7 +57,8 @@ void Browser::makeRow(Tab* t) {
   GtkWidget* row = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 8);
   gtk_widget_add_css_class(row, "tabrow");
   t->icon = gtk_image_new_from_icon_name("text-html-symbolic");
-  gtk_image_set_pixel_size(GTK_IMAGE(t->icon), 16);
+  gtk_image_set_pixel_size(GTK_IMAGE(t->icon), t->pinned ? 18 : 16);
+  gtk_widget_set_hexpand(t->icon, t->pinned); gtk_widget_set_halign(t->icon, t->pinned ? GTK_ALIGN_CENTER : GTK_ALIGN_START);
   t->label = gtk_label_new("");
   gtk_label_set_ellipsize(GTK_LABEL(t->label), PANGO_ELLIPSIZE_END);
   gtk_label_set_xalign(GTK_LABEL(t->label), 0);
@@ -122,6 +123,46 @@ void Browser::updateRow(Tab* t) {
   if (S.on("highContrastTabs")) gtk_widget_add_css_class(win, "hc"); else gtk_widget_remove_css_class(win, "hc");
 }
 
+// The selected tab's highlight is one pill that glides to wherever the tab is, on a critically damped
+// spring, rather than one row going dark while another goes light. It only runs while something moves.
+namespace {
+struct Pill { double a = 0, s = 0, va = 0, vs = 0; bool shown = false; guint tick = 0; gint64 until = 0, last = 0; };
+Pill g_pill;
+}
+
+void Browser::pillKick() {
+  if (!pill || !tabsOv) return;
+  g_pill.until = g_get_monotonic_time() + 450000;
+  if (g_pill.tick) return;
+  g_pill.last = 0;
+  g_pill.tick = gtk_widget_add_tick_callback(tabsOv, [](GtkWidget*, GdkFrameClock*, gpointer) -> gboolean {
+    Browser* b = B; Pill& p = g_pill;
+    gint64 now = g_get_monotonic_time(); double dt = p.last ? std::min(0.032, (now - p.last) / 1e6) : 0.016; p.last = now;
+    bool horiz = gtk_orientable_get_orientation(GTK_ORIENTABLE(b->tabsBox)) == GTK_ORIENTATION_HORIZONTAL;
+    Tab* t = b->cur; graphene_rect_t r;
+    bool ok = t && !t->pinned && t->row && gtk_widget_get_parent(t->rev) == b->tabsBox && gtk_widget_get_mapped(t->row) &&
+              gtk_widget_compute_bounds(t->row, b->tabsBox, &r) && r.size.height > 4;
+    if (!ok) { gtk_widget_set_visible(b->pill, FALSE); p.shown = false; p.tick = 0; return G_SOURCE_REMOVE; }
+    double ta = horiz ? r.origin.x : r.origin.y, ts = horiz ? r.size.width : r.size.height;
+    double cross0 = horiz ? r.origin.y : r.origin.x, cross = horiz ? r.size.height : r.size.width;
+    if (!p.shown || !Motion::full()) { p.a = ta; p.s = ts; p.va = p.vs = 0; p.shown = true; }
+    else {
+      const double k = 520, c = 2 * std::sqrt(k);
+      for (int i = 0; i < 2; i++) {   // two half steps: steadier on a slow frame
+        double h = dt / 2;
+        p.va += (k * (ta - p.a) - c * p.va) * h; p.a += p.va * h;
+        p.vs += (k * (ts - p.s) - c * p.vs) * h; p.s += p.vs * h;
+      }
+    }
+    gtk_widget_set_visible(b->pill, TRUE);
+    if (horiz) { gtk_widget_set_margin_start(b->pill, (int)std::lround(p.a)); gtk_widget_set_size_request(b->pill, std::max(1, (int)std::lround(p.s)), (int)cross); gtk_widget_set_margin_top(b->pill, (int)cross0); gtk_widget_set_margin_bottom(b->pill, 0); }
+    else { gtk_widget_set_margin_top(b->pill, (int)std::lround(p.a)); gtk_widget_set_size_request(b->pill, (int)cross, std::max(1, (int)std::lround(p.s))); gtk_widget_set_margin_start(b->pill, (int)cross0); gtk_widget_set_margin_end(b->pill, 0); }
+    bool settled = std::fabs(ta - p.a) < 0.4 && std::fabs(ts - p.s) < 0.4 && std::fabs(p.va) < 4 && std::fabs(p.vs) < 4;
+    if (settled && now > p.until) { p.tick = 0; return G_SOURCE_REMOVE; }
+    return G_SOURCE_CONTINUE;
+  }, nullptr, nullptr);
+}
+
 void Browser::refreshSidebar() {
   if (!tabsBox || !pinnedFlow) return;
   auto vis = inSpace();
@@ -157,6 +198,7 @@ void Browser::refreshSidebar() {
   (void)prev;
   gtk_widget_set_visible(pinnedFlow, !pins.empty());
   for (Tab* t : tabs) updateRow(t);
+  pillKick();
 }
 
 void Browser::refreshSpaces() {
@@ -165,6 +207,9 @@ void Browser::refreshSpaces() {
   const J& sp = S.v["spaces"];
   for (size_t i = 0; i < sp.a.size(); i++) {
     GtkWidget* b = gtk_button_new();
+    { std::string nm = sp.a[i].str("name", "Space"); const char* e = nm.empty() ? "S" : g_utf8_offset_to_pointer(nm.c_str(), 1);
+      std::string first = nm.empty() ? "S" : nm.substr(0, e - nm.c_str()); gchar* up = g_utf8_strup(first.c_str(), -1);
+      gtk_button_set_child(GTK_BUTTON(b), gtk_label_new(up)); g_free(up); }
     gtk_widget_add_css_class(b, "spacebtn"); gtk_widget_add_css_class(b, ("spc" + std::to_string(i)).c_str());
     if ((int)i == space) gtk_widget_add_css_class(b, "cur");
     gtk_widget_set_tooltip_text(b, sp.a[i].str("name", "Space").c_str());
@@ -179,12 +224,21 @@ void Browser::refreshSpaces() {
     S.set("spaces", sp); applyCss(); switchSpace((int)sp.a.size() - 1);
   });
   gtk_box_append(GTK_BOX(spaceBar), add);
+  applyTint();
 }
 
-void Browser::switchSpace(int i) {
+void Browser::switchSpace(int i, int dir) {
   const J& sp = S.v["spaces"];
   if (i < 0 || i >= (int)sp.a.size()) return;
+  if (!dir && i != space) dir = i > space ? 1 : -1;
   space = i; refreshSpaces(); refreshSidebar();
+  if (dir && Motion::full() && tabsBox) {   // the rows slide in from the side the space lies on
+    for (GtkWidget* w : {tabsBox, pinnedFlow}) { const char* a = "wz-slide-r"; const char* b = "wz-slide-l";
+      gtk_widget_remove_css_class(w, a); gtk_widget_remove_css_class(w, b);
+      g_object_ref(w);
+      gtk_widget_add_css_class(w, dir > 0 ? a : b);
+      g_timeout_add(260, [](gpointer p) -> gboolean { GtkWidget* x = GTK_WIDGET(p); gtk_widget_remove_css_class(x, "wz-slide-r"); gtk_widget_remove_css_class(x, "wz-slide-l"); g_object_unref(x); return G_SOURCE_REMOVE; }, w); }
+  }
   if ((int)lastInSpace.size() <= i) lastInSpace.resize(i + 1, 0);
   Tab* pick = tabById(lastInSpace[i]);
   if (pick && !(pick->space == i || (pick->pinned && S.on("pinsEverySpace")))) pick = nullptr;
@@ -293,6 +347,7 @@ void Browser::selectTab(Tab* t) {
   Motion::showPage(stack, ("t" + std::to_string(shown->id)).c_str(), old && old->space != t->space ? (t->space > old->space ? -1 : 1) : 0);
   if (old && old != t) updateRow(old);
   updateRow(t);
+  pillKick();
   showFind(false);
   updateToolbar(); updateAddrText(); updateBookmarksBar();
   std::string title = t->title.empty() ? "Wisdom" : t->title + " \xE2\x80\x94 Wisdom";

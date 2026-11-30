@@ -130,6 +130,7 @@ static const Opt kOpts[] = {
   {"Appearance", "sidebarAutoHide", "bool", "Hide the sidebar until the pointer reaches the edge", "Ctrl+S also folds it away.", ""},
   {"Appearance", "roomyTabs", "bool", "Roomier tabs", "", ""},
   {"Appearance", "iconsOnly", "bool", "Icons only in the sidebar", "A slim column of site icons.", ""},
+  {"Appearance", "tintChrome", "bool", "Colour the window with the space's colour", "A soft wash of the current space's colour behind the tabs and around the page.", ""},
   {"Appearance", "pageCard", "bool", "Show the page as a rounded card", "", ""},
   {"Appearance", "highContrastTabs", "bool", "High contrast tab text", "", ""},
   {"Appearance", "dimSleeping", "bool", "Dim sleeping tabs", "So you can see what is costing no memory.", ""},

@@ -296,8 +296,11 @@ void Browser::rebuildLayout() {
   gtk_orientable_set_orientation(GTK_ORIENTABLE(spaceBar), GTK_ORIENTATION_HORIZONTAL);
   gtk_widget_set_size_request(sideFrame, top ? -1 : w, top ? 44 : -1);
   gtk_widget_set_halign(spaceBar, top ? GTK_ALIGN_END : GTK_ALIGN_CENTER);
-  gtk_flow_box_set_max_children_per_line(GTK_FLOW_BOX(pinnedFlow), top ? 30 : (icons ? 1 : 5));
-  gtk_widget_set_vexpand(pinnedFlow, FALSE); gtk_widget_set_hexpand(pinnedFlow, FALSE);
+  gtk_flow_box_set_max_children_per_line(GTK_FLOW_BOX(pinnedFlow), top ? 30 : (icons ? 1 : 3));
+  gtk_flow_box_set_min_children_per_line(GTK_FLOW_BOX(pinnedFlow), top ? 1 : (icons ? 1 : 3));
+  gtk_flow_box_set_homogeneous(GTK_FLOW_BOX(pinnedFlow), !top);
+  gtk_widget_set_hexpand(pinnedFlow, FALSE); gtk_widget_set_halign(pinnedFlow, GTK_ALIGN_FILL);
+  gtk_widget_set_vexpand(pinnedFlow, FALSE);
   gtk_widget_set_visible(newTabBtn, TRUE);
   if (top) { gtk_widget_set_hexpand(newTabBtn, FALSE); }
   gtk_widget_set_visible(spaceBar, S.v["spaces"].a.size() > 1 || !icons);
@@ -358,6 +361,9 @@ void Browser::buildWindow() {
   gtk_window_set_default_size(GTK_WINDOW(win), (int)(S.num("winW") > 400 ? S.num("winW") : 1240), (int)(S.num("winH") > 300 ? S.num("winH") : 800));
   if (S.on("winMax")) gtk_window_maximize(GTK_WINDOW(win));
   gtk_window_set_icon_name(GTK_WINDOW(win), "app.wisdom.Browser");
+  { GtkEventController* lk = gtk_event_controller_key_new(); gtk_event_controller_set_propagation_phase(lk, GTK_PHASE_CAPTURE);
+    conn<gboolean, guint, guint, GdkModifierType>(lk, "key-pressed", [this](guint, guint, GdkModifierType) -> gboolean { lastKey = g_get_monotonic_time(); return FALSE; });
+    gtk_widget_add_controller(win, lk); }
 
   // header bar
   header = gtk_header_bar_new();
@@ -448,12 +454,17 @@ void Browser::buildWindow() {
   gtk_flow_box_set_homogeneous(GTK_FLOW_BOX(pinnedFlow), FALSE); gtk_flow_box_set_row_spacing(GTK_FLOW_BOX(pinnedFlow), 0); gtk_flow_box_set_column_spacing(GTK_FLOW_BOX(pinnedFlow), 0);
   gtk_widget_set_margin_start(pinnedFlow, 4); gtk_widget_set_margin_end(pinnedFlow, 4); gtk_widget_set_margin_top(pinnedFlow, 6);
   tabsBox = gtk_box_new(GTK_ORIENTATION_VERTICAL, 0);
-  tabsScroll = gtk_scrolled_window_new(); gtk_scrolled_window_set_child(GTK_SCROLLED_WINDOW(tabsScroll), tabsBox);
+  tabsScroll = gtk_scrolled_window_new(); tabsOv = gtk_overlay_new(); gtk_overlay_set_child(GTK_OVERLAY(tabsOv), tabsBox);
+  pill = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 0); gtk_widget_add_css_class(pill, "wz-pill"); gtk_widget_set_can_target(pill, FALSE); gtk_widget_set_visible(pill, FALSE);
+  gtk_widget_set_halign(pill, GTK_ALIGN_START); gtk_widget_set_valign(pill, GTK_ALIGN_START);
+  gtk_overlay_add_overlay(GTK_OVERLAY(tabsOv), pill);
+  gtk_scrolled_window_set_child(GTK_SCROLLED_WINDOW(tabsScroll), tabsOv);
   newTabBtn = gtk_button_new(); { GtkWidget* b = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 8); gtk_box_append(GTK_BOX(b), gtk_image_new_from_icon_name("list-add-symbolic")); GtkWidget* l = gtk_label_new("New Tab"); gtk_box_append(GTK_BOX(b), l); gtk_button_set_child(GTK_BUTTON(newTabBtn), b); }
   gtk_widget_add_css_class(newTabBtn, "flat"); gtk_widget_set_margin_start(newTabBtn, 6); gtk_widget_set_margin_end(newTabBtn, 6); gtk_widget_set_margin_top(newTabBtn, 6);
   conn<void>(newTabBtn, "clicked", [this]() { newTab("wisdom://newtab", true, false, -1, false, S.str("newTabPosition") == "after"); });
   spaceBar = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 0); gtk_widget_set_margin_bottom(spaceBar, 4); gtk_widget_set_margin_top(spaceBar, 4);
   sideFrame = g_object_ref_sink(gtk_box_new(GTK_ORIENTATION_VERTICAL, 0)); gtk_widget_add_css_class(sideFrame, "wz-sidebar");
+  installSpaceSwipe(sideFrame);
   sidebar = sideFrame;      // the frame is the strip: its orientation is switched by the layout
   gtk_box_append(GTK_BOX(sidebar), newTabBtn); gtk_box_append(GTK_BOX(sidebar), pinnedFlow); gtk_box_append(GTK_BOX(sidebar), tabsScroll); gtk_box_append(GTK_BOX(sidebar), spaceBar);
   // drop onto the empty list: unpin and move to the end; onto the pinned area: pin

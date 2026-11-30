@@ -12,7 +12,14 @@ void Browser::addAct(const char* name, const char* label, const char* def, std::
   auto a = std::make_unique<Act>(); a->name = name; a->label = label; a->def = def; a->fn = fn;
   GSimpleAction* ga = g_simple_action_new(name, nullptr);
   Act* raw = a.get();
-  conn<void, GVariant*>(ga, "activate", [raw](GVariant*) { raw->fn(); });
+  conn<void, GVariant*>(ga, "activate", [this, raw](GVariant*) {
+    raw->fn();
+    // clicked from a menu rather than typed: show the shortcut, so it is learned (Search does the same)
+    if (g_get_monotonic_time() - lastKey > 250000) {
+      std::string accel = S.v["shortcuts"].str(raw->name, raw->def); if (accel.empty() || accel.find(' ') != std::string::npos) return;
+      guint k; GdkModifierType m; if (gtk_accelerator_parse(accel.c_str(), &k, &m) && k) { gchar* l = gtk_accelerator_get_label(k, m); hint(l); g_free(l); }
+    }
+  });
   g_action_map_add_action(G_ACTION_MAP(app), G_ACTION(ga)); g_object_unref(ga);
   acts.push_back(std::move(a));
 }

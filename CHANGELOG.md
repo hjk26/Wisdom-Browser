@@ -1,6 +1,12 @@
 # Changelog
 
 ## Unreleased
+- Window takes the colour of the current space (title bar, column and gaps), fading when the space changes; off with "Colour the window with the space's colour".
+- Pinned tabs are three equal tiles; spaces show their first letter with a pill on the current one.
+- The selected tab's highlight is a single pill that glides between tabs on a spring.
+- Two-finger sideways swipe (or horizontal wheel) over the column switches space; the rows slide in from that side.
+- Shortcut hint pill after using a menu item; shake on submitting an empty address; a dot flies to Downloads when a download starts (untested in my sandbox, whose WebKit never reported downloads).
+- Fixed an invalid CSS keyframe selector.
 - Look and motion matched to Search's own source (MIT): neutral grey active tab instead of accent colour, 12 px medium tab titles, hover and press (scale 0.97) feedback, 14 px rounded pop-ups with a soft shadow, 10 px page card, auto-hide sidebar slides out in 110 ms and back in 90 ms.
 - Privacy report page (`wisdom://privacy`): which protections are on, and third-party trackers the engine saw.
 - Reduce fingerprinting (on by default): rounded CPU count, tiny canvas read-back noise, rounded timers.

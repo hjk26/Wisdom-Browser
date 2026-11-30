@@ -160,6 +160,7 @@ static J defaults() {
   d["roomyTabs"] = false;
   d["iconsOnly"] = false;
   d["pageCard"] = true;
+  d["tintChrome"] = true;
   d["reduceMotion"] = false;
   d["highContrastTabs"] = false;
   d["dimSleeping"] = true;

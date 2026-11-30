@@ -107,6 +107,14 @@ struct Browser {
   void buildWindow();
   void rebuildLayout();
   void applyCss();
+  void applyTint();
+  void pillKick();
+  void hint(const std::string& text);
+  void shake(GtkWidget* w);
+  void flyDownload();
+  void installSpaceSwipe(GtkWidget* w);
+  GtkWidget* hintLbl = nullptr; gint64 lastKey = 0;
+  GtkWidget *tabsOv = nullptr, *pill = nullptr;
   void applyTheme();
   void applySettingsToWebKit();
   void applySettingChange(const std::string& key);
@@ -134,7 +142,7 @@ struct Browser {
   void updateRow(Tab* t);
   void refreshSidebar();
   void refreshSpaces();
-  void switchSpace(int i);
+  void switchSpace(int i, int dir = 0);
   void moveTabBefore(Tab* t, Tab* before);
   void setPinned(Tab* t, bool p);
   void rowMenu(Tab* t, GtkWidget* at);

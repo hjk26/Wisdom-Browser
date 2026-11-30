@@ -210,11 +210,16 @@ void Browser::applyCss() {
 .wz-sidebar { background-color: alpha(@theme_fg_color, 0.045); }
 .tabrow { padding: PADpx 9px; border-radius: 9px; margin: 1px 6px; min-height: 16px; transition: background-color 140ms ease-out, transform 140ms ease-out; }
 .tabrow label { font-size: 12px; font-weight: 500; color: alpha(@theme_fg_color, 0.62); transition: color 140ms ease-out; }
-.tabrow.pinned { padding: 8px; margin: 2px; }
+.tabrow.pinned { padding: 11px 0; margin: 3px; border-radius: 12px; background-color: alpha(@theme_fg_color, 0.05); }
+.tabrow.pinned:hover { background-color: alpha(@theme_fg_color, 0.09); }
+.tabrow.pinned.active { background-color: alpha(@theme_fg_color, 0.13); }
+.wz-sidebar button.flat { color: alpha(@theme_fg_color, 0.45); font-size: 12px; }
+.wz-sidebar button.flat:hover { color: alpha(@theme_fg_color, 0.8); background-color: alpha(@theme_fg_color, 0.04); }
 .tabrow:hover { background-color: alpha(@theme_fg_color, 0.04); }
 .tabrow:hover label { color: alpha(@theme_fg_color, 0.85); }
 .tabrow:active { transform: scale(0.97); }
-.tabrow.active { background-color: alpha(@theme_fg_color, 0.07); }
+.tabrow.active { background-color: transparent; }
+.wz-pill { background-color: alpha(@theme_fg_color, 0.07); border-radius: 9px; }
 .tabrow.active label { color: @theme_fg_color; }
 .tabrow.asleep image, .tabrow.asleep label { opacity: 0.5; }
 .tabrow.loading label { font-style: italic; }
@@ -227,10 +232,11 @@ void Browser::applyCss() {
 .wz-find { padding: 6px 10px; background-color: alpha(@theme_fg_color, 0.05); border-top: 1px solid alpha(@theme_fg_color, 0.10); }
 .wz-bm { padding: 2px 6px; min-height: 20px; }
 .wz-bmbar { padding: 2px 8px; border-bottom: 1px solid alpha(@theme_fg_color, 0.08); }
-.spacebtn { transition: border-color 150ms ease-out, transform 140ms cubic-bezier(0.2, 0, 0, 1); min-width: 16px; min-height: 16px; padding: 0; border-radius: 8px; margin: 4px 3px; border: 2px solid transparent; }
-.spacebtn.cur { border-color: alpha(@theme_fg_color, 0.55); }
-.spacebtn:hover { transform: scale(1.2); }
-.spacebtn:active { transform: scale(0.9); }
+.spacebtn { transition: background-color 160ms ease-out, transform 140ms ease-out; min-width: 28px; min-height: 24px; padding: 0; border-radius: 9px; margin: 4px 2px; border: none; background: transparent; box-shadow: none; }
+.spacebtn label { font-size: 12px; font-weight: 600; color: alpha(@theme_fg_color, 0.55); }
+.spacebtn:hover { background-color: alpha(@theme_fg_color, 0.05); }
+.spacebtn.cur { background-color: alpha(@theme_fg_color, 0.09); }
+.spacebtn:active { transform: scale(0.94); }
 entry progress { background-color: @wz_accent; min-height: 2px; }
 .wz-sug row { padding: 6px 10px; }
 .wz-switch { padding: 10px; }
@@ -240,6 +246,18 @@ entry progress { background-color: @wz_accent; min-height: 2px; }
 @keyframes wz-pop { from { opacity: 0; transform: translateY(-3px) scale(0.98); } to { opacity: 1; transform: none; } }
 @keyframes wz-fade { from { opacity: 0.25; } to { opacity: 1; } }
 .wz-in { animation: wz-fade 110ms ease-out; }
+.wz-hint { background-color: alpha(black, 0.74); color: white; padding: 6px 14px; border-radius: 999px; font-size: 12px; font-weight: 600; }
+.wz-hint.show { animation: wz-hintin 1500ms ease-out both; }
+@keyframes wz-hintin { 0% { opacity: 0; transform: translateY(6px); } 9% { opacity: 1; transform: none; } 80% { opacity: 1; } 100% { opacity: 0; } }
+.wz-shake { animation: wz-shake 480ms ease-out; }
+@keyframes wz-shake { 0% { transform: none; } 15% { transform: translateX(-7px); } 35% { transform: translateX(6px); } 55% { transform: translateX(-4px); } 75% { transform: translateX(2px); } 100% { transform: none; } }
+.wz-fly { color: @wz_accent; background-color: alpha(@theme_bg_color, 0.95); border-radius: 999px; padding: 6px; box-shadow: 0 3px 10px alpha(black, 0.25); }
+.wz-pulse { animation: wz-pulse 400ms ease-out; }
+@keyframes wz-pulse { 0% { transform: scale(1); } 40% { transform: scale(1.28); } 100% { transform: scale(1); } }
+.wz-slide-r { animation: wz-sl-r 240ms ease-out; }
+.wz-slide-l { animation: wz-sl-l 240ms ease-out; }
+@keyframes wz-sl-r { from { opacity: 0; transform: translateX(26px); } to { opacity: 1; transform: none; } }
+@keyframes wz-sl-l { from { opacity: 0; transform: translateX(-26px); } to { opacity: 1; transform: none; } }
 popover > contents { animation: wz-pop 140ms ease-out; border-radius: 14px; box-shadow: 0 8px 24px alpha(black, 0.16), 0 0 0 1px alpha(@theme_fg_color, 0.09); }
 button { transition: background-color 110ms ease-out, opacity 110ms ease-out; }
 )CSS";
@@ -248,20 +266,44 @@ button { transition: background-color 110ms ease-out, opacity 110ms ease-out; }
     std::string col = S.v["spaces"].a[i].str("color", "#4f7cff");
     bool good = col.size() == 7 && col[0] == '#'; for (size_t k = 1; good && k < 7; k++) good = isxdigit((unsigned char)col[k]);
     if (!good) col = "#4f7cff";
-    c += ".spc" + std::to_string(i) + " { background-color: " + col + "; }\n";
+    c += ".spc" + std::to_string(i) + ".cur label { color: " + col + "; }\n";
   }
   gtk_css_provider_load_from_string(css, c.c_str());
+}
+
+// The whole window takes the colour of the current space, softly, as Search's does: the title bar,
+// the column and the gaps around the page card share it, and it fades over when the space changes.
+void Browser::applyTint() {
+  if (!win) return;
+  static GtkCssProvider* tint = nullptr;
+  if (!tint) { tint = gtk_css_provider_new(); gtk_style_context_add_provider_for_display(gdk_display_get_default(), GTK_STYLE_PROVIDER(tint), GTK_STYLE_PROVIDER_PRIORITY_APPLICATION + 1); }
+  if (!S.on("tintChrome")) { gtk_widget_remove_css_class(win, "wz-tinted"); gtk_css_provider_load_from_string(tint, ""); return; }
+  gtk_widget_add_css_class(win, "wz-tinted");
+  const J& sp = S.v["spaces"]; std::string col = "#4f7cff";
+  if (space >= 0 && space < (int)sp.a.size()) col = sp.a[space].str("color", col);
+  bool good = col.size() == 7 && col[0] == '#'; for (size_t k = 1; good && k < 7; k++) good = isxdigit((unsigned char)col[k]);
+  if (!good) col = "#4f7cff";
+  int c[3]; for (int k = 0; k < 3; k++) c[k] = (int)strtol(col.substr(1 + 2 * k, 2).c_str(), nullptr, 16);
+  const int base[3] = {255, 255, 255}, dbase[3] = {32, 32, 37};
+  double w = systemDark ? 0.17 : 0.33; char hex[16]; int o[3];
+  for (int k = 0; k < 3; k++) { int b = systemDark ? dbase[k] : base[k]; o[k] = (int)(c[k] * w + b * (1 - w) + 0.5); }
+  snprintf(hex, sizeof hex, "#%02x%02x%02x", o[0], o[1], o[2]);
+  std::string css = std::string("window.wz-tinted { background-color: ") + hex + "; transition: background-color 260ms ease-out; }\n"
+    "window.wz-tinted headerbar { background: transparent; box-shadow: none; border-bottom: none; }\n"
+    "window.wz-tinted .wz-sidebar, window.wz-tinted .wz-bmbar { background: transparent; }\n"
+    "window.wz-tinted .wz-bmbar { border-bottom-color: alpha(@theme_fg_color, 0.05); }\n";
+  gtk_css_provider_load_from_string(tint, css.c_str());
 }
 
 void Browser::applySettingChange(const std::string& key) {
   static const std::set<std::string> content = {"shield", "blockBanners"};
   static const std::set<std::string> rules = {"gpc", "fpProtect", "referrerTrim", "savePasswords", "backspaceBack", "darkenPages"};
-  static const std::set<std::string> looks = {"accent", "roomyTabs", "theme", "uiScale", "spaces"};
+  static const std::set<std::string> looks = {"tintChrome", "accent", "roomyTabs", "theme", "uiScale", "spaces"};
   static const std::set<std::string> layout = {"tabLayout", "sidebarAutoHide", "iconsOnly", "sidebarWidth", "pageCard", "showBookmarksBar", "bookmarksBarOnlyNewTab", "highContrastTabs", "dimSleeping", "pinsEverySpace"};
   if (key == "reduceMotion") Motion::apply();
   if (content.count(key)) compileShield();
   if (rules.count(key)) rebuildContentRules();
-  if (looks.count(key)) { applyTheme(); applyCss(); refreshSpaces(); }
+  if (looks.count(key)) { applyTheme(); applyCss(); applyTint(); refreshSpaces(); }
   if (layout.count(key)) rebuildLayout();
   if (key == "memoryMode" || key == "webrtc" || key == "blockAutoplay" || key == "hwAccel" || key == "smoothScroll" || key == "pageCache" ||
       key == "minFont" || key == "spellcheck" || key == "cookies" || key.compare(0, 5, "proxy") == 0) applySettingsToWebKit();
