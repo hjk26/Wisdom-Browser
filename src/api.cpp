@@ -213,6 +213,28 @@ void apiCall(const std::string& cmd, const J& a, std::function<void(J)> reply) {
     r["userlist"] = readFile(list, raw) ? (int)std::count(raw.begin(), raw.end(), '\n') + 1 : 0;
     reply(r); return;
   }
+  if (cmd == "privacy.info") {
+    struct Ctx { std::function<void(const J&)> reply; J base; };
+    Ctx* c = new Ctx{reply, J::obj()};
+    const char* keys[] = {"shield", "blockBanners", "stripTrackers", "gpc", "fpProtect", "httpsFirst", "webrtc", "referrerTrim", "clearCookiesOnExit", "clearOnExit", "blockAutoplay"};
+    for (const char* k : keys) c->base[k] = S.on(k);
+    c->base["cookies"] = S.str("cookies"); c->base["blockdomains"] = (int)shieldDomainCount();
+    webkit_website_data_manager_get_itp_summary(webkit_network_session_get_website_data_manager(b.netNormal), nullptr, [](GObject* o, GAsyncResult* r, gpointer p) {
+      Ctx* c = (Ctx*)p; GError* e = nullptr;
+      GList* l = webkit_website_data_manager_get_itp_summary_finish(WEBKIT_WEBSITE_DATA_MANAGER(o), r, &e);
+      if (e) g_error_free(e);
+      J arr = J::arr();
+      for (GList* i = l; i; i = i->next) {
+        WebKitITPThirdParty* tp = (WebKitITPThirdParty*)i->data; J one = J::obj();
+        one["domain"] = std::string(webkit_itp_third_party_get_domain(tp)); int n = 0;
+        for (GList* f = webkit_itp_third_party_get_first_parties(tp); f; f = f->next) n++;
+        one["sites"] = n; arr.push(one);
+      }
+      g_list_free_full(l, (GDestroyNotify)webkit_itp_third_party_unref);
+      c->base["trackers"] = arr; c->reply(c->base); delete c;
+    }, c);
+    return;
+  }
   if (cmd == "data.clear") {
     std::string w = a.str("what");
     if (w != "history" && w != "cookies" && w != "cache" && w != "all") { reply(err("bad request")); return; }

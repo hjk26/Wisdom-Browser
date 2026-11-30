@@ -1,6 +1,10 @@
 # Changelog
 
 ## Unreleased
+- Privacy report page (`wisdom://privacy`): which protections are on, and third-party trackers the engine saw.
+- Reduce fingerprinting (on by default): rounded CPU count, tiny canvas read-back noise, rounded timers.
+- Peek at Link (context menu): opens a link in a small window with Open as tab.
+- Playing now (menu): tabs making sound, with Go to tab and Mute.
 - Animations: tab fade, space slide, tab rows that open and close smoothly, find bar and notification bars that slide, popovers that fade in, hover/press feedback, new-tab entrance. Only opacity/transform/revealer motion, nothing runs when idle, and a governor switches page transitions off if frames come late. Honours "Reduce animations" and the system setting.
 - Fixed: shared-process mode passed a network session together with a related view (WebKit warning).
 

@@ -35,9 +35,9 @@ For saved passwords, run a keyring (GNOME Keyring or KWallet).
 - Tabs in a sidebar (left, right, top, auto-hide, icons-only), pinned tabs, colour-coded Spaces, drag to reorder/pin, split view, tab switcher (Ctrl+K), reopen closed tab.
 - Address bar with inline completion, suggestions from tabs/bookmarks/history, site shortcuts (`yt cats`), optional engine suggestions.
 - New-tab page (clock, colour/gradient/picture), bookmarks + bar, history, downloads, find in page, reader mode, zoom, print, save page, screenshot.
-- Hide Elements picker, per-site CSS / dark mode / zoom / permissions, floating video window.
+- Peek at a link in a small window, Playing-now list, Hide Elements picker, per-site CSS / dark mode / zoom / permissions, floating video window.
 - Themes, accent colour, interface scale, editable keyboard shortcuts, ~70 searchable settings.
-- Privacy: built-in tracker/ad blocker (content rules, per-site off switch), cookie-banner hiding, tracking-parameter stripping, Global Privacy Control, third-party cookie blocking, HTTPS-first with fallback, optional proxy, private tabs (separate, in-memory), clear-on-exit, no telemetry, no update checks, passwords only in the system keyring and never auto-filled.
+- Privacy: privacy report page (Menu > Privacy report), fingerprint reduction, built-in tracker/ad blocker (content rules, per-site off switch), cookie-banner hiding, tracking-parameter stripping, Global Privacy Control, third-party cookie blocking, HTTPS-first with fallback, optional proxy, private tabs (separate, in-memory), clear-on-exit, no telemetry, no update checks, passwords only in the system keyring and never auto-filled.
 - Memory: lazy session restore, sleeping idle tabs, optional auto-close of old tabs, shared web process by default.
 
 ## Not included (yet)

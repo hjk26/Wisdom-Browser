@@ -496,6 +496,7 @@ void Browser::onContextMenu(Tab* t, WebKitContextMenu* menu, WebKitHitTestResult
   if (webkit_hit_test_result_context_is_link(hit)) {
     std::string link = webkit_hit_test_result_get_link_uri(hit);
     add("Open Link in Background Tab", [this, id, link]() { Tab* x = tabById(id); newTab(link, false, x && x->priv, x ? x->space : -1, false, true); });
+    add("Peek at Link", [this, id, link]() { Tab* x = tabById(id); openPeek(link, x && x->priv); });
     add("Open Link in Private Tab", [this, link]() { newTab(link, true, true); });
     add("Open Link in Split View", [this, id, link]() { Tab* x = tabById(id); if (!x) return; Tab* n = newTab(link, false, x->priv, x->space, false, true); splitWith(x, n); });
     add("Copy Clean Link", [link]() { gdk_clipboard_set_text(gdk_display_get_clipboard(gdk_display_get_default()), stripTrackingParams(link).c_str()); });
@@ -665,6 +666,70 @@ void Browser::openFloat(const std::string& pageUrl, const std::string& src, doub
     });
   }
   conn<void>(win2, "destroy", []() {});
+  gtk_window_present(GTK_WINDOW(win2));
+}
+
+// peek: a link in a small window over the page; "Open as tab" keeps it ----------
+void Browser::openPeek(const std::string& url, bool priv) {
+  GtkWidget* win2 = gtk_window_new();
+  gtk_window_set_title(GTK_WINDOW(win2), "Peek");
+  gtk_window_set_default_size(GTK_WINDOW(win2), 940, 680);
+  gtk_window_set_transient_for(GTK_WINDOW(win2), parentWin());
+  WebKitNetworkSession* net = priv ? netPrivate : netNormal;
+  WebKitUserContentManager* ucm = webkit_user_content_manager_new();
+  applyContent(ucm, priv, -1);
+  GtkWidget* v = GTK_WIDGET(g_object_new(WEBKIT_TYPE_WEB_VIEW, "network-session", net, "user-content-manager", ucm, "settings", wset, nullptr));
+  g_object_unref(ucm);
+  gtk_widget_set_hexpand(v, TRUE); gtk_widget_set_vexpand(v, TRUE);
+  GtkWidget* hb = gtk_header_bar_new();
+  GtkWidget* open = gtk_button_new_with_label("Open as tab");
+  GtkWidget* title = gtk_label_new("Peek"); gtk_label_set_ellipsize(GTK_LABEL(title), PANGO_ELLIPSIZE_END); gtk_label_set_max_width_chars(GTK_LABEL(title), 48);
+  gtk_header_bar_set_title_widget(GTK_HEADER_BAR(hb), title);
+  gtk_header_bar_pack_end(GTK_HEADER_BAR(hb), open);
+  gtk_window_set_titlebar(GTK_WINDOW(win2), hb);
+  gtk_window_set_child(GTK_WINDOW(win2), v);
+  conn<void, GParamSpec*>(v, "notify::title", [v, title](GParamSpec*) { const char* t = webkit_web_view_get_title(WEBKIT_WEB_VIEW(v)); if (t && *t) gtk_label_set_text(GTK_LABEL(title), t); });
+  conn<void>(open, "clicked", [this, v, win2, priv]() {
+    const char* u = webkit_web_view_get_uri(WEBKIT_WEB_VIEW(v)); std::string s = u ? u : "";
+    gtk_window_destroy(GTK_WINDOW(win2)); if (!s.empty()) newTab(s, true, priv, -1, false, true);
+  });
+  GtkEventController* key = gtk_event_controller_key_new();
+  conn<gboolean, guint, guint, GdkModifierType>(key, "key-pressed", [win2](guint k, guint, GdkModifierType) -> gboolean {
+    if (k == GDK_KEY_Escape) { gtk_window_destroy(GTK_WINDOW(win2)); return TRUE; } return FALSE; });
+  gtk_widget_add_controller(win2, key);
+  webkit_web_view_load_uri(WEBKIT_WEB_VIEW(v), url.c_str());
+  gtk_window_present(GTK_WINDOW(win2));
+}
+
+// what's playing: tabs making sound, with go-to and mute --------------------
+void Browser::showPlaying() {
+  GtkWidget* win2 = gtk_window_new();
+  gtk_window_set_title(GTK_WINDOW(win2), "Playing now");
+  gtk_window_set_default_size(GTK_WINDOW(win2), 420, -1);
+  gtk_window_set_transient_for(GTK_WINDOW(win2), parentWin());
+  GtkWidget* box = gtk_box_new(GTK_ORIENTATION_VERTICAL, 8);
+  gtk_widget_set_margin_top(box, 14); gtk_widget_set_margin_bottom(box, 14); gtk_widget_set_margin_start(box, 14); gtk_widget_set_margin_end(box, 14);
+  int n = 0;
+  for (Tab* t : tabs) {
+    if (!t->wv || !(t->audible || t->muted)) continue;
+    n++; int id = t->id;
+    GtkWidget* row = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 8);
+    GtkWidget* l = gtk_label_new(t->title.empty() ? t->url.c_str() : t->title.c_str());
+    gtk_label_set_ellipsize(GTK_LABEL(l), PANGO_ELLIPSIZE_END); gtk_widget_set_hexpand(l, TRUE); gtk_label_set_xalign(GTK_LABEL(l), 0);
+    GtkWidget* go = gtk_button_new_with_label("Go to tab");
+    GtkWidget* mute = gtk_button_new_with_label(t->muted ? "Unmute" : "Mute");
+    conn<void>(go, "clicked", [this, id, win2]() { if (Tab* x = tabById(id)) selectTab(x); gtk_window_destroy(GTK_WINDOW(win2)); });
+    conn<void>(mute, "clicked", [this, id, mute]() {
+      Tab* x = tabById(id); if (!x || !x->wv) return; x->muted = !x->muted;
+      webkit_web_view_set_is_muted(x->wv, x->muted); gtk_button_set_label(GTK_BUTTON(mute), x->muted ? "Unmute" : "Mute"); updateRow(x); });
+    gtk_box_append(GTK_BOX(row), l); gtk_box_append(GTK_BOX(row), go); gtk_box_append(GTK_BOX(row), mute); gtk_box_append(GTK_BOX(box), row);
+  }
+  if (!n) { GtkWidget* l = gtk_label_new("Nothing is playing sound right now."); gtk_box_append(GTK_BOX(box), l); }
+  gtk_window_set_child(GTK_WINDOW(win2), box);
+  GtkEventController* key = gtk_event_controller_key_new();
+  conn<gboolean, guint, guint, GdkModifierType>(key, "key-pressed", [win2](guint k, guint, GdkModifierType) -> gboolean {
+    if (k == GDK_KEY_Escape) { gtk_window_destroy(GTK_WINDOW(win2)); return TRUE; } return FALSE; });
+  gtk_widget_add_controller(win2, key);
   gtk_window_present(GTK_WINDOW(win2));
 }
 

@@ -12,6 +12,32 @@ inline const char* kGpc = R"JS(
 try { Object.defineProperty(Navigator.prototype, 'globalPrivacyControl', { get: function () { return true; }, configurable: true }); } catch (e) {}
 )JS";
 
+
+// Fingerprint hardening (main world, document start): coarsens values trackers combine into a stable ID.
+// Deliberately gentle so ordinary sites keep working: rounded CPU count, tiny canvas read-back noise
+// (seeded per site and session), 100 microsecond timer rounding.
+inline const char* kFp = R"JS(
+(function () {
+  try {
+    const seed = (function () { let h = 2166136261 >>> 0; const o = String(location.origin) + String(Math.floor(performance.timeOrigin / 3600000));
+      for (let i = 0; i < o.length; i++) { h ^= o.charCodeAt(i); h = Math.imul(h, 16777619) >>> 0; } return h || 1; })();
+    function rng(n) { let x = (seed + n * 2654435761) >>> 0; x ^= x << 13; x >>>= 0; x ^= x >>> 17; x ^= x << 5; x >>>= 0; return x; }
+    Object.defineProperty(Navigator.prototype, 'hardwareConcurrency', { get: function () { return 4; }, configurable: true });
+    try { Object.defineProperty(Navigator.prototype, 'deviceMemory', { get: function () { return 8; }, configurable: true }); } catch (e) {}
+    function noisy(img) { const d = img.data; for (let k = 0; k < 6 && d.length > 8; k++) { const i = (rng(k) % (d.length >> 2)) << 2; d[i + (k % 3)] ^= 1; } return img; }
+    const gid = CanvasRenderingContext2D.prototype.getImageData;
+    CanvasRenderingContext2D.prototype.getImageData = function () { return noisy(gid.apply(this, arguments)); };
+    function scrub(c) { try { if (c.width * c.height < 16 || c.width * c.height > 4000000) return; const x = c.getContext('2d'); if (!x) return;
+      const im = gid.call(x, 0, 0, Math.min(c.width, 64), Math.min(c.height, 64)); noisy(im); x.putImageData(im, 0, 0); } catch (e) {} }
+    ['toDataURL', 'toBlob'].forEach(function (n) { const o = HTMLCanvasElement.prototype[n];
+      HTMLCanvasElement.prototype[n] = function () { try { if (this.getContext && this.__wc !== false) { const t = document.createElement('canvas'); t.width = this.width; t.height = this.height;
+        const tx = t.getContext('2d'); if (tx && this.width && this.height) { tx.drawImage(this, 0, 0); scrub(t); return o.apply(t, arguments); } } } catch (e) {} return o.apply(this, arguments); }; });
+    const now = performance.now.bind(performance);
+    performance.now = function () { return Math.floor(now() * 10) / 10; };
+  } catch (e) {}
+})();
+)JS";
+
 // Detects sign-in forms and captures a submitted password so Wisdom can offer to save it.
 // Nothing is ever filled without the person choosing it.
 inline const char* kForms = R"JS(

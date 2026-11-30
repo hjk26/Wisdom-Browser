@@ -199,6 +199,7 @@ static J defaults() {
   d["blockBanners"] = true;
   d["stripTrackers"] = true;
   d["gpc"] = true;
+  d["fpProtect"] = true;
   d["cookies"] = "no-third";         // all | no-third | none
   d["clearOnExit"] = false;
   d["clearCookiesOnExit"] = false;

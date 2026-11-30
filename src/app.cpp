@@ -118,6 +118,8 @@ void Browser::setupActions() {
   addAct("view.bookmarks", "Bookmarks", "<Ctrl><Shift>o", [open]() { open("wisdom://bookmarks"); });
   addAct("view.history", "History", "<Ctrl>h", [open]() { open("wisdom://history"); });
   addAct("view.downloads", "Downloads", "<Ctrl>j", [open]() { open("wisdom://downloads"); });
+  addAct("view.playing", "Playing now", "", [this]() { showPlaying(); });
+  addAct("view.privacy", "Privacy report", "", [open]() { open("wisdom://privacy"); });
   addAct("view.settings", "Settings", "<Ctrl>comma", [open]() { open("wisdom://settings"); });
   addAct("view.sidebar", "Show or hide the tabs", "<Ctrl>b", [this]() { toggleSidebar(); });
   addAct("view.layout", "Move the tabs (left, right, top)", "<Ctrl><Shift>l", [this]() { cycleLayout(); });
@@ -133,7 +135,7 @@ void Browser::buildMenu() {
     g_menu_append_section(m, nullptr, G_MENU_MODEL(s)); g_object_unref(s);
   };
   sec({{"New Tab", "tab.new"}, {"New Private Tab", "tab.newprivate"}, {"Reopen Closed Tab", "tab.reopen"}});
-  sec({{"Bookmarks", "view.bookmarks"}, {"History", "view.history"}, {"Downloads", "view.downloads"}});
+  sec({{"Bookmarks", "view.bookmarks"}, {"History", "view.history"}, {"Downloads", "view.downloads"}, {"Privacy report", "view.privacy"}, {"Playing now", "view.playing"}});
   sec({{"Find on Page", "page.find"}, {"Reading Mode", "page.reader"}, {"Hide an Element", "page.hide"}, {"Float the Video", "page.float"}, {"Split View", "tab.split"}});
   sec({{"Zoom In", "page.zoomin"}, {"Zoom Out", "page.zoomout"}, {"Reset Zoom", "page.zoomreset"}, {"Darken or Restore Page", "page.darken"}});
   sec({{"Save Page As\xE2\x80\xA6", "page.save"}, {"Capture Page", "page.capture"}, {"Print\xE2\x80\xA6", "page.print"}});

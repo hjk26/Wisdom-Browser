@@ -163,6 +163,7 @@ static const Opt kOpts[] = {
   {"Privacy", "blockBanners", "bool", "Hide cookie banners", "", ""},
   {"Privacy", "stripTrackers", "bool", "Remove click trackers from links", "utm_*, fbclid, gclid and others are cut from addresses you open.", ""},
   {"Privacy", "gpc", "bool", "Tell sites not to sell or share your data", "Sends the Global Privacy Control signal.", ""},
+  {"Privacy", "fpProtect", "bool", "Reduce browser fingerprinting", "Rounds the reported CPU count, adds tiny noise to canvas read-back and rounds timers. Turn off if a site that draws on canvas misbehaves.", ""},
   {"Privacy", "cookies", "select", "Cookies", "", "Block third-party cookies=no-third|Allow all=all|Block all (most sites break)=none"},
   {"Privacy", "clearCookiesOnExit", "bool", "Delete cookies and site data when Wisdom quits", "You will be signed out of sites.", ""},
   {"Privacy", "clearOnExit", "bool", "Delete history and cache when Wisdom quits", "", ""},
@@ -359,6 +360,25 @@ load();setInterval(load,1000);
 </script></body></html>)CSS";
 }
 
+static std::string privacyPage() {
+  return head("Privacy") + R"CSS(<style>
+main{max-width:780px;margin:0 auto;padding:26px 22px 80px}h1{margin:0 0 4px;font-size:22px}.sub{color:var(--muted);margin-bottom:20px}
+.r{display:flex;align-items:center;gap:12px;padding:11px 14px;border:1px solid var(--line);border-radius:12px;background:var(--card);margin-bottom:8px;animation:rise .35s cubic-bezier(.2,0,0,1) both}
+.r b{flex:1}.r span{color:var(--muted);font-size:13px}.dot{width:9px;height:9px;border-radius:9px;background:#3bb273}.dot.off{background:var(--line)}h2{font-size:15px;margin:22px 0 8px}
+@keyframes rise{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}.reduce *{animation:none!important}
+</style><body><main><h1>Privacy</h1><div class="sub">What Wisdom is doing for you right now. Nothing here leaves your computer.</div><div id="p"></div>
+<h2>Trackers seen on sites you visited</h2><div class="sub" style="margin:0 0 8px">From the engine's tracking prevention: third-party sites that tried to follow you across other sites.</div><div id="t"></div><div style="margin-top:14px"><a href="wisdom://settings#Privacy">Change privacy settings</a></div></main>
+<script>
+const rows=[['shield','Ad and tracker blocking','Blocks ' ,1],['blockBanners','Cookie banners hidden'],['stripTrackers','Click trackers removed from links'],['gpc','Global Privacy Control signal'],['fpProtect','Fingerprinting reduced'],['httpsFirst','HTTPS tried first'],['referrerTrim','Referrer trimmed'],['clearCookiesOnExit','Cookies deleted on quit'],['clearOnExit','History and cache deleted on quit'],['blockAutoplay','Videos wait for a click']];
+(async()=>{const r=await api('privacy.info');
+document.getElementById('p').innerHTML=rows.map(x=>{const on=!!r[x[0]];return '<div class="r"><i class="dot '+(on?'':'off')+'"></i><b>'+esc(x[1])+'</b><span>'+(on?(x[0]==='shield'?r.blockdomains+' known domains':'On'):'Off')+'</span></div>'}).join('')+
+'<div class="r"><i class="dot '+(r.cookies==='no-third'||r.cookies==='none'?'':'off')+'"></i><b>Third-party cookies</b><span>'+(r.cookies==='no-third'?'Blocked':r.cookies==='none'?'All blocked':'Allowed')+'</span></div>'+
+'<div class="r"><i class="dot '+(r.webrtc?'off':'')+'"></i><b>WebRTC (can reveal your network address)</b><span>'+(r.webrtc?'Allowed':'Off')+'</span></div>';
+const t=(r.trackers||[]).sort((a,b)=>b.sites-a.sites);
+document.getElementById('t').innerHTML=t.length?t.slice(0,40).map(x=>'<div class="r"><b>'+esc(x.domain)+'</b><span>seen on '+x.sites+' site'+(x.sites>1?'s':'')+'</span></div>').join(''):'<div class="note">None recorded yet.</div>'})();
+</script></body></html>)CSS";
+}
+
 // ================= Errors / warnings =================
 std::string errorPage(const std::string& url, const std::string& message, bool tls) {
   std::string host = hostOf(url);
@@ -375,6 +395,7 @@ std::string renderInternal(const std::string& name, const std::string& query) {
   if (name == "history") return historyPage();
   if (name == "bookmarks") return bookmarksPage();
   if (name == "downloads") return downloadsPage();
+  if (name == "privacy") return privacyPage();
   return "";
 }
 

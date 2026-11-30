@@ -164,6 +164,8 @@ struct Browser {
   void pickHide();
   void reader();
   void floatVideo();
+  void openPeek(const std::string& url, bool priv);
+  void showPlaying();
   void capture(bool full);
   void savePage();
   void printPage();

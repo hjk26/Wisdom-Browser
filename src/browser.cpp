@@ -133,6 +133,10 @@ void Browser::applyContent(WebKitUserContentManager* ucm, bool priv, int tabId) 
     WebKitUserScript* s = webkit_user_script_new(JS::kGpc, WEBKIT_USER_CONTENT_INJECT_ALL_FRAMES, WEBKIT_USER_SCRIPT_INJECT_AT_DOCUMENT_START, nullptr, nullptr);
     webkit_user_content_manager_add_script(ucm, s); webkit_user_script_unref(s);
   }
+  if (S.on("fpProtect")) {
+    WebKitUserScript* s = webkit_user_script_new(JS::kFp, WEBKIT_USER_CONTENT_INJECT_ALL_FRAMES, WEBKIT_USER_SCRIPT_INJECT_AT_DOCUMENT_START, nullptr, nullptr);
+    webkit_user_content_manager_add_script(ucm, s); webkit_user_script_unref(s);
+  }
   if (S.on("referrerTrim")) {
     const char* src = "try{var m=document.createElement('meta');m.name='referrer';m.content='same-origin';document.documentElement.appendChild(m);}catch(e){}";
     WebKitUserScript* s = webkit_user_script_new(src, WEBKIT_USER_CONTENT_INJECT_ALL_FRAMES, WEBKIT_USER_SCRIPT_INJECT_AT_DOCUMENT_START, nullptr, nullptr);
@@ -249,7 +253,7 @@ button { transition: background-color 110ms ease-out, opacity 110ms ease-out; }
 
 void Browser::applySettingChange(const std::string& key) {
   static const std::set<std::string> content = {"shield", "blockBanners"};
-  static const std::set<std::string> rules = {"gpc", "referrerTrim", "savePasswords", "backspaceBack", "darkenPages"};
+  static const std::set<std::string> rules = {"gpc", "fpProtect", "referrerTrim", "savePasswords", "backspaceBack", "darkenPages"};
   static const std::set<std::string> looks = {"accent", "roomyTabs", "theme", "uiScale", "spaces"};
   static const std::set<std::string> layout = {"tabLayout", "sidebarAutoHide", "iconsOnly", "sidebarWidth", "pageCard", "showBookmarksBar", "bookmarksBarOnlyNewTab", "highContrastTabs", "dimSleeping", "pinsEverySpace"};
   if (key == "reduceMotion") Motion::apply();
