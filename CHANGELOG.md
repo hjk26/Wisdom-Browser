@@ -1,6 +1,7 @@
 # Changelog
 
 ## Unreleased
+- Look and motion matched to Search's own source (MIT): neutral grey active tab instead of accent colour, 12 px medium tab titles, hover and press (scale 0.97) feedback, 14 px rounded pop-ups with a soft shadow, 10 px page card, auto-hide sidebar slides out in 110 ms and back in 90 ms.
 - Privacy report page (`wisdom://privacy`): which protections are on, and third-party trackers the engine saw.
 - Reduce fingerprinting (on by default): rounded CPU count, tiny canvas read-back noise, rounded timers.
 - Peek at Link (context menu): opens a link in a small window with Open as tab.

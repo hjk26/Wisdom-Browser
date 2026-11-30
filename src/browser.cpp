@@ -207,20 +207,22 @@ void Browser::applyCss() {
   bool roomy = S.on("roomyTabs");
   std::string c = "@define-color wz_accent " + acc + ";\n";
   c += R"CSS(
-.wz-sidebar { background-color: alpha(@theme_fg_color, 0.035); }
-.tabrow { padding: PADpx 9px; border-radius: 9px; margin: 1px 6px; min-height: 20px; transition: background-color 130ms ease-out; }
-.tabrow label { transition: color 130ms ease-out; }
+.wz-sidebar { background-color: alpha(@theme_fg_color, 0.045); }
+.tabrow { padding: PADpx 9px; border-radius: 9px; margin: 1px 6px; min-height: 16px; transition: background-color 140ms ease-out, transform 140ms ease-out; }
+.tabrow label { font-size: 12px; font-weight: 500; color: alpha(@theme_fg_color, 0.62); transition: color 140ms ease-out; }
 .tabrow.pinned { padding: 8px; margin: 2px; }
-.tabrow:hover { background-color: alpha(@theme_fg_color, 0.07); }
-.tabrow.active { background-color: alpha(@wz_accent, 0.20); }
-.tabrow.active label { color: @wz_accent; font-weight: 600; }
+.tabrow:hover { background-color: alpha(@theme_fg_color, 0.04); }
+.tabrow:hover label { color: alpha(@theme_fg_color, 0.85); }
+.tabrow:active { transform: scale(0.97); }
+.tabrow.active { background-color: alpha(@theme_fg_color, 0.07); }
+.tabrow.active label { color: @theme_fg_color; }
 .tabrow.asleep image, .tabrow.asleep label { opacity: 0.5; }
 .tabrow.loading label { font-style: italic; }
 .hc .tabrow label { color: @theme_fg_color; }
 .tabrow .tabclose { transition: opacity 120ms ease-out; opacity: 0; min-height: 18px; min-width: 18px; padding: 0; margin: 0; border-radius: 9px; }
 .tabrow:hover .tabclose { opacity: 1; }
 .tabrow.pinned .tabclose { opacity: 0; min-width: 0; min-height: 0; }
-.wz-card { border-radius: 11px; margin: 0 8px 8px 0; box-shadow: 0 0 0 1px alpha(@theme_fg_color, 0.10); }
+.wz-card { border-radius: 10px; margin: 0 8px 8px 0; box-shadow: 0 0 0 1px alpha(@theme_fg_color, 0.09); }
 .wz-bar { background-color: alpha(@wz_accent, 0.13); padding: 6px 12px; border-bottom: 1px solid alpha(@theme_fg_color, 0.10); }
 .wz-find { padding: 6px 10px; background-color: alpha(@theme_fg_color, 0.05); border-top: 1px solid alpha(@theme_fg_color, 0.10); }
 .wz-bm { padding: 2px 6px; min-height: 20px; }
@@ -235,13 +237,13 @@ entry progress { background-color: @wz_accent; min-height: 2px; }
 .wz-hover { background: transparent; }
 .wz-shieldoff { color: alpha(@theme_fg_color, 0.45); }
 .wz-title { font-weight: 600; }
-@keyframes wz-pop { from { opacity: 0; transform: translateY(-5px); } to { opacity: 1; transform: none; } }
+@keyframes wz-pop { from { opacity: 0; transform: translateY(-3px) scale(0.98); } to { opacity: 1; transform: none; } }
 @keyframes wz-fade { from { opacity: 0.25; } to { opacity: 1; } }
 .wz-in { animation: wz-fade 110ms ease-out; }
-popover > contents { animation: wz-pop 150ms cubic-bezier(0.2, 0, 0, 1); }
+popover > contents { animation: wz-pop 140ms ease-out; border-radius: 14px; box-shadow: 0 8px 24px alpha(black, 0.16), 0 0 0 1px alpha(@theme_fg_color, 0.09); }
 button { transition: background-color 110ms ease-out, opacity 110ms ease-out; }
 )CSS";
-  size_t p = c.find("PAD"); c.replace(p, 3, roomy ? "11" : "6");
+  size_t p = c.find("PAD"); c.replace(p, 3, roomy ? "10" : "6");
   for (size_t i = 0; i < S.v["spaces"].a.size(); i++) {
     std::string col = S.v["spaces"].a[i].str("color", "#4f7cff");
     bool good = col.size() == 7 && col[0] == '#'; for (size_t k = 1; good && k < 7; k++) good = isxdigit((unsigned char)col[k]);

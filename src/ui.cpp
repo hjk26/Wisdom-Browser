@@ -313,7 +313,7 @@ void Browser::rebuildLayout() {
     gtk_overlay_set_child(GTK_OVERLAY(ov), content);
     GtkWidget* rev = gtk_revealer_new();
     gtk_revealer_set_transition_type(GTK_REVEALER(rev), right ? GTK_REVEALER_TRANSITION_TYPE_SLIDE_LEFT : GTK_REVEALER_TRANSITION_TYPE_SLIDE_RIGHT);
-    gtk_revealer_set_transition_duration(GTK_REVEALER(rev), 160);
+    gtk_revealer_set_transition_duration(GTK_REVEALER(rev), 110);
     gtk_revealer_set_child(GTK_REVEALER(rev), sideFrame); gtk_revealer_set_reveal_child(GTK_REVEALER(rev), FALSE);
     gtk_widget_set_halign(rev, right ? GTK_ALIGN_END : GTK_ALIGN_START);
     gtk_overlay_add_overlay(GTK_OVERLAY(ov), rev); sideRev = rev;
@@ -321,10 +321,10 @@ void Browser::rebuildLayout() {
     gtk_widget_set_halign(strip, right ? GTK_ALIGN_END : GTK_ALIGN_START); gtk_widget_add_css_class(strip, "wz-hover");
     gtk_overlay_add_overlay(GTK_OVERLAY(ov), strip); hoverStrip = strip;
     GtkEventController* m1 = gtk_event_controller_motion_new();
-    conn<void, double, double>(m1, "enter", [rev](double, double) { gtk_revealer_set_reveal_child(GTK_REVEALER(rev), TRUE); });
+    conn<void, double, double>(m1, "enter", [rev](double, double) { gtk_revealer_set_transition_duration(GTK_REVEALER(rev), 110); gtk_revealer_set_reveal_child(GTK_REVEALER(rev), TRUE); });
     gtk_widget_add_controller(strip, m1);
     GtkEventController* m2 = gtk_event_controller_motion_new();
-    conn<void>(m2, "leave", [rev]() { g_timeout_add(350, [](gpointer p) -> gboolean { gtk_revealer_set_reveal_child(GTK_REVEALER(p), FALSE); return G_SOURCE_REMOVE; }, rev); });
+    conn<void>(m2, "leave", [rev]() { g_timeout_add(350, [](gpointer p) -> gboolean { gtk_revealer_set_transition_duration(GTK_REVEALER(p), 90); gtk_revealer_set_reveal_child(GTK_REVEALER(p), FALSE); return G_SOURCE_REMOVE; }, rev); });
     gtk_widget_add_controller(sideFrame, m2);
   } else {
     lr = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 0);
