@@ -7,7 +7,8 @@ Window {
   property int space: 0
   property int cur: 3
   property var spaces: [{n: "Home", c: "#4f7cff"}, {n: "Work", c: "#3fb950"}, {n: "Fun", c: "#e5534b"}]
-  color: Theme.tint(spaces[space].c)
+  property bool tintOn: Core.setting("tintChrome")
+  color: tintOn ? Theme.tint(spaces[space].c) : (Theme.dark ? "#1c1c1f" : "#f2f2f4")
   Behavior on color { ColorAnimation { duration: 260; easing.type: Easing.OutQuad } }
 
   ListModel { id: tabs
@@ -60,13 +61,14 @@ Window {
   MouseArea { anchors.fill: parent; z: 50; enabled: menu.open || dl.open; onClicked: { menu.open = false; dl.open = false } }
   Row { id: bar; x: 232; y: 14; spacing: 4
     WIconButton { glyph: "‹"; enabledBtn: page.canGoBack; onClicked: page.goBack() } WIconButton { glyph: "›"; enabledBtn: page.canGoForward; onClicked: page.goForward() } WIconButton { glyph: "⟳"; onClicked: page.reload() } }
-  PageContract { id: page; canGoBack: true }
-  WAddressBar { id: addr; x: 330; y: 14; width: win.width - 330 - 90; url: "https://en.wikipedia.org/wiki/Bauhaus"
-    onSubmitted: (t) => { if (!t.trim()) shake() } }
+  PageContract { id: page; canGoBack: true; url: "https://en.wikipedia.org/wiki/Bauhaus" }
+  WAddressBar { id: addr; x: 330; y: 14; width: win.width - 330 - 90; url: page.url
+    onSubmitted: (t) => { var u = Core.resolve(t); if (!u) shake(); else { page.load(Core.clean(u)); Core.visit(u, u) } } }
   WIconButton { x: win.width - 44; y: 14; glyph: "≡"; onClicked: menu.open = !menu.open }
   WIconButton { x: win.width - 78; y: 14; glyph: "⤓"; onClicked: dl.open = !dl.open }
   WDownloads { id: dl; z: 60; x: win.width - 300; y: 46; items: [{name: "bauhaus-poster.pdf", progress: 0.62}, {name: "inter-font.zip", progress: 1}] }
-  WSheet { id: sheet; rows: [{key:"gpc",label:"Send Global Privacy Control",hint:"Tells sites not to sell your data",on:true},{key:"fp",label:"Fingerprint protection",hint:"Adds noise to canvas and timers",on:true},{key:"tint",label:"Tint window with space colour",hint:"Pastel colour from the active space",on:true}] }
+  WSheet { id: sheet; onChanged: (k, v) => { Core.setSetting(k, v); if (k === "tintChrome") win.tintOn = v }
+    rows: [["shield","Block trackers and ads","Built-in list of " + Core.shieldDomains() + " domains"],["stripTrackers","Strip tracking links","Removes utm_ and click ids from URLs"],["gpc","Send Global Privacy Control","Tells sites not to sell your data"],["fpProtect","Fingerprint protection","Adds noise to canvas and timers"],["httpsFirst","HTTPS first","Upgrades links to secure connections"],["tintChrome","Tint window with space colour","Pastel colour from the active space"]].map(r => ({key: r[0], label: r[1], hint: r[2], on: Core.setting(r[0])})) }
   Shortcut { sequence: "Ctrl+,"; onActivated: sheet.open = true }
   WLauncher { id: launcher; results: [["Bauhaus - Wikipedia","tab"],["bauhaus-archiv.de","history"]] }
   Shortcut { sequence: "Ctrl+L"; onActivated: addr.focusAll() }

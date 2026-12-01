@@ -23,7 +23,7 @@ Everything here needs your GitHub account or your laptop, which I can't reach.
 
 ## 3. Try the Qt UI on your laptop (optional, no engine needed)
 ```
-sudo apt install qt6-declarative-dev qml6-module-qtquick qml6-module-qtquick-window cmake g++
+sudo apt install qt6-declarative-dev qml6-module-qtquick qml6-module-qtquick-window cmake g++ libglib2.0-dev
 cd wisdom/ui-qt && cmake -B build . && cmake --build build && ./build/wisdom-qt
 ```
 Keys: Ctrl+K launcher, Ctrl+L address bar, Ctrl+D dark/light. Tell me what feels wrong (screenshots help).
