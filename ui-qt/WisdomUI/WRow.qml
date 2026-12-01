@@ -22,4 +22,5 @@ Item {
     opacity: r.trailing ? 0.4 : (m.containsMouse && r.closable ? 0.5 : 0); Behavior on opacity { NumberAnimation { duration: Motion.fade } } }
   MouseArea { id: m; anchors.fill: parent; hoverEnabled: true; acceptedButtons: Qt.LeftButton | Qt.MiddleButton
     onClicked: (e) => e.button === Qt.MiddleButton ? r.closed() : r.clicked() }
+  MouseArea { visible: r.closable && !r.trailing; anchors.right: parent.right; width: 26; height: parent.height; hoverEnabled: true; onClicked: r.closed() }
 }

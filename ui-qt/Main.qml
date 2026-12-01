@@ -29,7 +29,15 @@ Window {
     Repeater { model: tabs
       delegate: WRow { visible: !pin; x: 8; width: side.width - 16; y: side.rowY(index); text: t; selected: index === win.cur; closable: true
         Behavior on y { SpringAnimation { spring: 5; damping: .45; epsilon: .25 } }
-        onClicked: win.cur = index } }
+        onClicked: win.cur = index
+        onClosed: closeAnim.start()
+        SequentialAnimation { id: closeAnim
+          ParallelAnimation { NumberAnimation { target: wr; property: "opacity"; to: 0; duration: 130 } NumberAnimation { target: wr; property: "scale"; to: 0.9; duration: 130 } }
+          ScriptAction { script: { if (win.cur >= index && win.cur > 0) win.cur--; tabs.remove(index) } } }
+        id: wr } }
+    WheelHandler { property real acc: 0; property bool rest: true; acceptedDevices: PointerDevice.TouchPad | PointerDevice.Mouse
+      onWheel: (e) => { if (!rest) return; acc += e.angleDelta.x; if (Math.abs(acc) > 70) { win.space = (win.space + (acc < 0 ? 1 : 2)) % 3; acc = 0; rest = false; restT.restart() } }
+      property Timer restT: Timer { interval: 450; onTriggered: { parent.rest = true } } }
     Row { anchors.horizontalCenter: parent.horizontalCenter; y: parent.height - 34; spacing: 2
       Repeater { model: win.spaces
         Item { width: 30; height: 26
@@ -41,6 +49,7 @@ Window {
   Rectangle { x: 220; y: 52; width: parent.width - 228; height: parent.height - 60; radius: Theme.cardRadius; color: Theme.ground
     Text { anchors.centerIn: parent; text: "page content goes here"; color: "#999"; font.pixelSize: 16 } }
 
+  MouseArea { anchors.fill: parent; z: 50; enabled: menu.open || dl.open; onClicked: { menu.open = false; dl.open = false } }
   Row { id: bar; x: 232; y: 14; spacing: 4
     WIconButton { glyph: "‹"; enabledBtn: page.canGoBack; onClicked: page.goBack() } WIconButton { glyph: "›"; enabledBtn: page.canGoForward; onClicked: page.goForward() } WIconButton { glyph: "⟳"; onClicked: page.reload() } }
   PageContract { id: page; canGoBack: true }
@@ -48,13 +57,13 @@ Window {
     onSubmitted: (t) => { if (!t.trim()) shake() } }
   WIconButton { x: win.width - 44; y: 14; glyph: "≡"; onClicked: menu.open = !menu.open }
   WIconButton { x: win.width - 78; y: 14; glyph: "⤓"; onClicked: dl.open = !dl.open }
-  WDownloads { id: dl; x: win.width - 300; y: 46; items: [{name: "bauhaus-poster.pdf", progress: 0.62}, {name: "inter-font.zip", progress: 1}] }
+  WDownloads { id: dl; z: 60; x: win.width - 300; y: 46; items: [{name: "bauhaus-poster.pdf", progress: 0.62}, {name: "inter-font.zip", progress: 1}] }
   WSheet { id: sheet; rows: [{key:"gpc",label:"Send Global Privacy Control",hint:"Tells sites not to sell your data",on:true},{key:"fp",label:"Fingerprint protection",hint:"Adds noise to canvas and timers",on:true},{key:"tint",label:"Tint window with space colour",hint:"Pastel colour from the active space",on:true}] }
   Shortcut { sequence: "Ctrl+,"; onActivated: sheet.open = true }
   WLauncher { id: launcher; results: [["Bauhaus - Wikipedia","tab"],["bauhaus-archiv.de","history"]] }
   Shortcut { sequence: "Ctrl+L"; onActivated: addr.focusAll() }
   Shortcut { sequence: "Ctrl+K"; onActivated: launcher.open = true }
   Shortcut { sequence: "Ctrl+D"; onActivated: Theme.dark = !Theme.dark }
-  WMenu { id: menu; x: win.width - 250; y: 46
+  WMenu { id: menu; z: 60; x: win.width - 250; y: 46
     items: [["New Tab","Ctrl+T"],["New Private Tab","Ctrl+Shift+N"],["Find on Page","Ctrl+F"],["Reader Mode","Ctrl+R"],["Downloads","Ctrl+J"],["Settings","Ctrl+,"]] }
 }
