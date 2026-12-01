@@ -1,0 +1,6 @@
+module WisdomUI
+singleton Theme 1.0 Theme.qml
+singleton Motion 1.0 Motion.qml
+WRow 1.0 WRow.qml
+WPill 1.0 WPill.qml
+WMenu 1.0 WMenu.qml
