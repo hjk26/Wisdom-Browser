@@ -42,10 +42,15 @@ Window {
     Text { anchors.centerIn: parent; text: "page content goes here"; color: "#999"; font.pixelSize: 16 } }
 
   Row { id: bar; x: 232; y: 14; spacing: 4
-    WIconButton { glyph: "‹"; enabledBtn: false } WIconButton { glyph: "›"; enabledBtn: false } WIconButton { glyph: "⟳" } }
-  WAddressBar { id: addr; x: 330; y: 14; width: win.width - 330 - 56; url: "https://en.wikipedia.org/wiki/Bauhaus"
+    WIconButton { glyph: "‹"; enabledBtn: page.canGoBack; onClicked: page.goBack() } WIconButton { glyph: "›"; enabledBtn: page.canGoForward; onClicked: page.goForward() } WIconButton { glyph: "⟳"; onClicked: page.reload() } }
+  PageContract { id: page; canGoBack: true }
+  WAddressBar { id: addr; x: 330; y: 14; width: win.width - 330 - 90; url: "https://en.wikipedia.org/wiki/Bauhaus"
     onSubmitted: (t) => { if (!t.trim()) shake() } }
   WIconButton { x: win.width - 44; y: 14; glyph: "≡"; onClicked: menu.open = !menu.open }
+  WIconButton { x: win.width - 78; y: 14; glyph: "⤓"; onClicked: dl.open = !dl.open }
+  WDownloads { id: dl; x: win.width - 300; y: 46; items: [{name: "bauhaus-poster.pdf", progress: 0.62}, {name: "inter-font.zip", progress: 1}] }
+  WSheet { id: sheet; rows: [{key:"gpc",label:"Send Global Privacy Control",hint:"Tells sites not to sell your data",on:true},{key:"fp",label:"Fingerprint protection",hint:"Adds noise to canvas and timers",on:true},{key:"tint",label:"Tint window with space colour",hint:"Pastel colour from the active space",on:true}] }
+  Shortcut { sequence: "Ctrl+,"; onActivated: sheet.open = true }
   WLauncher { id: launcher; results: [["Bauhaus - Wikipedia","tab"],["bauhaus-archiv.de","history"]] }
   Shortcut { sequence: "Ctrl+L"; onActivated: addr.focusAll() }
   Shortcut { sequence: "Ctrl+K"; onActivated: launcher.open = true }

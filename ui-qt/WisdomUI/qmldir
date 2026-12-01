@@ -7,3 +7,8 @@ WMenu 1.0 WMenu.qml
 WIconButton 1.0 WIconButton.qml
 WAddressBar 1.0 WAddressBar.qml
 WLauncher 1.0 WLauncher.qml
+WTooltip 1.0 WTooltip.qml
+WToggle 1.0 WToggle.qml
+WSheet 1.0 WSheet.qml
+WDownloads 1.0 WDownloads.qml
+PageContract 1.0 PageContract.qml
