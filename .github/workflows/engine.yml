@@ -19,7 +19,7 @@ jobs:
             libjpeg-dev libpng-dev libwebp-dev libopenjp2-7-dev libcairo2-dev libharfbuzz-dev libfreetype-dev \
             libfontconfig1-dev libepoxy-dev libgbm-dev libdrm-dev libxkbcommon-dev libwayland-dev libegl1-mesa-dev \
             libgles2-mesa-dev libwoff-dev libbrotli-dev liblcms2-dev libsecret-1-dev libgcrypt20-dev libtasn1-6-dev \
-            libgstreamer1.0-dev libgstreamer-plugins-base1.0-dev libseccomp-dev libbubblewrap-dev bubblewrap xdg-dbus-proxy \
+            libgstreamer1.0-dev libgstreamer-plugins-base1.0-dev libseccomp-dev bubblewrap xdg-dbus-proxy \
             libavif-dev libjxl-dev libsystemd-dev unifdef libgtk-4-dev libinput-dev libudev-dev libatk1.0-dev libatk-bridge2.0-dev
       - uses: actions/cache@v4
         with: { path: ~/.cache/ccache, key: "ccache-${{ inputs.version }}-${{ github.run_number }}", restore-keys: "ccache-${{ inputs.version }}-" }
