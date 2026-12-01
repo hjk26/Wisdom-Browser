@@ -27,8 +27,16 @@ Window {
           Rectangle { width: 18; height: 18; radius: 4; color: Theme.wash; opacity: .25; anchors.centerIn: parent }
           MouseArea { id: pm; anchors.fill: parent; hoverEnabled: true } } } }
     Repeater { model: tabs
-      delegate: WRow { visible: !pin; x: 8; width: side.width - 16; y: side.rowY(index); text: t; selected: index === win.cur; closable: true
-        Behavior on y { SpringAnimation { spring: 5; damping: .45; epsilon: .25 } }
+      delegate: WRow { visible: !pin; x: 8; width: side.width - 16; y: dh.active ? startY + dh.translation.y : side.rowY(index);
+        property real startY: 0; z: dh.active ? 10 : 0; scale: dh.active ? 1.03 : 1
+        DragHandler { id: dh; yAxis.enabled: true; xAxis.enabled: false; target: null; cursorShape: Qt.ArrowCursor
+          onActiveChanged: if (active) startY = side.rowY(index)
+          onTranslationChanged: if (active) {
+            var t = Math.round((startY + translation.y - 110) / (Theme.rowH + 2)) + 3
+            t = Math.max(3, Math.min(tabs.count - 1, t))
+            if (t !== index) { var wasCur = (win.cur === index); tabs.move(index, t, 1); if (wasCur) win.cur = t; else if (win.cur > index && win.cur <= t) win.cur--; else if (win.cur < index && win.cur >= t) win.cur++ } } }
+        text: t; selected: index === win.cur; closable: true
+        Behavior on y { enabled: !dh.active; SpringAnimation { spring: 5; damping: .45; epsilon: .25 } }
         onClicked: win.cur = index
         onClosed: closeAnim.start()
         SequentialAnimation { id: closeAnim
