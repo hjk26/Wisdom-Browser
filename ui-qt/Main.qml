@@ -23,8 +23,8 @@ Window {
       Repeater { model: 3
         Item { width: (side.width - 28) / 3; height: Theme.pinH
           scale: pm.pressed ? Motion.giveScale : 1; Behavior on scale { NumberAnimation { duration: 120 } }
-          Rectangle { anchors.fill: parent; radius: 12; color: "black"; opacity: pm.containsMouse ? .10 : .05; Behavior on opacity { NumberAnimation { duration: Motion.fade } } }
-          Rectangle { width: 18; height: 18; radius: 4; color: "black"; opacity: .25; anchors.centerIn: parent }
+          Rectangle { anchors.fill: parent; radius: 12; color: Theme.wash; opacity: pm.containsMouse ? .10 : .05; Behavior on opacity { NumberAnimation { duration: Motion.fade } } }
+          Rectangle { width: 18; height: 18; radius: 4; color: Theme.wash; opacity: .25; anchors.centerIn: parent }
           MouseArea { id: pm; anchors.fill: parent; hoverEnabled: true } } } }
     Repeater { model: tabs
       delegate: WRow { visible: !pin; x: 8; width: side.width - 16; y: side.rowY(index); text: t; selected: index === win.cur; closable: true
@@ -33,17 +33,23 @@ Window {
     Row { anchors.horizontalCenter: parent.horizontalCenter; y: parent.height - 34; spacing: 2
       Repeater { model: win.spaces
         Item { width: 30; height: 26
-          Rectangle { anchors.fill: parent; radius: 9; color: "black"; opacity: index === win.space ? .10 : (sm.containsMouse ? .06 : 0); Behavior on opacity { NumberAnimation { duration: Motion.fade } } }
+          Rectangle { anchors.fill: parent; radius: 9; color: Theme.wash; opacity: index === win.space ? .10 : (sm.containsMouse ? .06 : 0); Behavior on opacity { NumberAnimation { duration: Motion.fade } } }
           Text { anchors.centerIn: parent; text: modelData.n[0]; font.pixelSize: 12; font.weight: Font.Bold; color: index === win.space ? modelData.c : Theme.ink; opacity: index === win.space ? 1 : .55 }
           MouseArea { id: sm; anchors.fill: parent; hoverEnabled: true; onClicked: win.space = index } } } }
   }
 
-  Rectangle { x: 220; y: 8; width: parent.width - 228; height: parent.height - 16; radius: Theme.cardRadius; color: Theme.ground
+  Rectangle { x: 220; y: 52; width: parent.width - 228; height: parent.height - 60; radius: Theme.cardRadius; color: Theme.ground
     Text { anchors.centerIn: parent; text: "page content goes here"; color: "#999"; font.pixelSize: 16 } }
 
-  Rectangle { x: win.width - 44; y: 10; width: 30; height: 28; radius: Theme.radius; color: "black"; opacity: mbm.containsMouse ? .10 : .05
-    Text { anchors.centerIn: parent; text: "≡"; font.pixelSize: 16 }
-    MouseArea { id: mbm; anchors.fill: parent; hoverEnabled: true; onClicked: menu.open = !menu.open } }
+  Row { id: bar; x: 232; y: 14; spacing: 4
+    WIconButton { glyph: "‹"; enabledBtn: false } WIconButton { glyph: "›"; enabledBtn: false } WIconButton { glyph: "⟳" } }
+  WAddressBar { id: addr; x: 330; y: 14; width: win.width - 330 - 56; url: "https://en.wikipedia.org/wiki/Bauhaus"
+    onSubmitted: (t) => { if (!t.trim()) shake() } }
+  WIconButton { x: win.width - 44; y: 14; glyph: "≡"; onClicked: menu.open = !menu.open }
+  WLauncher { id: launcher; results: [["Bauhaus - Wikipedia","tab"],["bauhaus-archiv.de","history"]] }
+  Shortcut { sequence: "Ctrl+L"; onActivated: addr.focusAll() }
+  Shortcut { sequence: "Ctrl+K"; onActivated: launcher.open = true }
+  Shortcut { sequence: "Ctrl+D"; onActivated: Theme.dark = !Theme.dark }
   WMenu { id: menu; x: win.width - 250; y: 46
     items: [["New Tab","Ctrl+T"],["New Private Tab","Ctrl+Shift+N"],["Find on Page","Ctrl+F"],["Reader Mode","Ctrl+R"],["Downloads","Ctrl+J"],["Settings","Ctrl+,"]] }
 }

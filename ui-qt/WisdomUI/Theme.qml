@@ -9,6 +9,7 @@ QtObject {
   readonly property real  mutedOp: dark ? 0.58 : 0.55
   readonly property real  hoverOp: 0.045
   readonly property real  selectOp: 0.075
+  readonly property color wash: dark ? "white" : "black"
   readonly property int rowH: 28
   readonly property int rowHRoomy: 36
   readonly property int radius: 9

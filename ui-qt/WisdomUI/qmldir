@@ -4,3 +4,6 @@ singleton Motion 1.0 Motion.qml
 WRow 1.0 WRow.qml
 WPill 1.0 WPill.qml
 WMenu 1.0 WMenu.qml
+WIconButton 1.0 WIconButton.qml
+WAddressBar 1.0 WAddressBar.qml
+WLauncher 1.0 WLauncher.qml

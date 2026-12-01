@@ -8,10 +8,10 @@ Item {
   width: parent ? parent.width : 200; height: Theme.rowH
   scale: m.pressed ? Motion.giveScale : 1
   Behavior on scale { NumberAnimation { duration: 120; easing.type: Easing.OutQuad } }
-  Rectangle { anchors.fill: parent; radius: Theme.radius; color: "black"
+  Rectangle { anchors.fill: parent; radius: Theme.radius; color: Theme.wash
     opacity: r.selected ? 0 : (m.containsMouse ? Theme.hoverOp : 0)
     Behavior on opacity { NumberAnimation { duration: Motion.fade } } }
-  Rectangle { x: 10; anchors.verticalCenter: parent.verticalCenter; width: 16; height: 16; radius: 4; color: "black"; opacity: .25; visible: !r.trailing }
+  Rectangle { x: 10; anchors.verticalCenter: parent.verticalCenter; width: 16; height: 16; radius: 4; color: Theme.wash; opacity: .25; visible: !r.trailing }
   Text { x: r.trailing ? 10 : 34; anchors.verticalCenter: parent.verticalCenter; width: parent.width - (r.trailing ? 90 : 60)
     elide: Text.ElideRight; text: r.text; font.family: Theme.family; font.pixelSize: r.trailing ? 13 : 12
     font.weight: r.selected ? Font.DemiBold : Font.Medium; color: Theme.ink
