@@ -62,15 +62,19 @@ Window {
   Row { id: bar; x: 232; y: 14; spacing: 4
     WIconButton { glyph: "‹"; enabledBtn: page.canGoBack; onClicked: page.goBack() } WIconButton { glyph: "›"; enabledBtn: page.canGoForward; onClicked: page.goForward() } WIconButton { glyph: "⟳"; onClicked: page.reload() } }
   PageContract { id: page; canGoBack: true; url: "https://en.wikipedia.org/wiki/Bauhaus" }
-  WAddressBar { id: addr; x: 330; y: 14; width: win.width - 330 - 90; url: page.url
+  WAddressBar { id: addr; x: 330; y: 14; width: win.width - 330 - 124; url: page.url
     onSubmitted: (t) => { var u = Core.resolve(t); if (!u) shake(); else { page.load(Core.clean(u)); Core.visit(u, u) } } }
   WIconButton { x: win.width - 44; y: 14; glyph: "≡"; onClicked: menu.open = !menu.open }
+  property int bmTick: 0
+  Connections { target: Core; function onBookmarksChanged() { win.bmTick++ } }
+  WIconButton { x: win.width - 112; y: 14; glyph: (win.bmTick, Core.isBookmarked(page.url)) ? "★" : "☆"; onClicked: Core.toggleBookmark(page.url, page.title || page.url) }
   WIconButton { x: win.width - 78; y: 14; glyph: "⤓"; onClicked: dl.open = !dl.open }
   WDownloads { id: dl; z: 60; x: win.width - 300; y: 46; items: [{name: "bauhaus-poster.pdf", progress: 0.62}, {name: "inter-font.zip", progress: 1}] }
   WSheet { id: sheet; onChanged: (k, v) => { Core.setSetting(k, v); if (k === "tintChrome") win.tintOn = v }
     rows: [["shield","Block trackers and ads","Built-in list of " + Core.shieldDomains() + " domains"],["stripTrackers","Strip tracking links","Removes utm_ and click ids from URLs"],["gpc","Send Global Privacy Control","Tells sites not to sell your data"],["fpProtect","Fingerprint protection","Adds noise to canvas and timers"],["httpsFirst","HTTPS first","Upgrades links to secure connections"],["tintChrome","Tint window with space colour","Pastel colour from the active space"]].map(r => ({key: r[0], label: r[1], hint: r[2], on: Core.setting(r[0])})) }
   Shortcut { sequence: "Ctrl+,"; onActivated: sheet.open = true }
-  WLauncher { id: launcher; results: [["Bauhaus - Wikipedia","tab"],["bauhaus-archiv.de","history"]] }
+  WLauncher { id: launcher; onQueryChanged: (t) => results = t ? Core.suggest(t, 6) : []
+    onChosen: (t) => { var u = Core.resolve(t); if (u) { page.load(Core.clean(u)); Core.visit(u, u) } } }
   Shortcut { sequence: "Ctrl+L"; onActivated: addr.focusAll() }
   Shortcut { sequence: "Ctrl+K"; onActivated: launcher.open = true }
   Shortcut { sequence: "Ctrl+D"; onActivated: Theme.dark = !Theme.dark }
