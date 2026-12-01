@@ -7,6 +7,8 @@ VER="${1:-2.54.3}"
 ROOT="$(cd "$(dirname "$0")" && pwd)"
 W="$ROOT/work"; OUT="$ROOT/out"; PFX="$W/prefix"
 mkdir -p "$W" "$OUT"; cd "$W"
+# Use Ubuntu's own CMake, not the runner's preinstalled one (newer CMake rejects header-only targets WebKit declares).
+export PATH=/usr/bin:$PATH; hash -r; cmake --version | head -1
 [ -f "wpewebkit-$VER.tar.xz" ] || curl -fLO "https://wpewebkit.org/releases/wpewebkit-$VER.tar.xz"
 [ -d "wpewebkit-$VER" ] || tar xf "wpewebkit-$VER.tar.xz"
 # Optional privacy/size patches live in engine/patches/*.patch
