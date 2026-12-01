@@ -8,6 +8,7 @@ namespace W {
 
 static std::map<std::string, GdkTexture*>& favCache() { static std::map<std::string, GdkTexture*> m; return m; }
 
+GdkTexture* sideFavFor(const std::string& host);
 static GdkTexture* favFor(const std::string& host) {
   if (host.empty()) return nullptr;
   auto& c = favCache(); auto it = c.find(host);
@@ -17,6 +18,7 @@ static GdkTexture* favFor(const std::string& host) {
   if (g_file_test(path.c_str(), G_FILE_TEST_EXISTS)) { GError* e = nullptr; t = gdk_texture_new_from_filename(path.c_str(), &e); if (e) g_error_free(e); }
   c[host] = t; return t;
 }
+GdkTexture* sideFavFor(const std::string& host) { return favFor(host); }
 
 void cacheFavicon(const std::string& host, GdkTexture* tex) {
   if (host.empty() || !tex) return;
@@ -105,6 +107,7 @@ void Browser::makeRow(Tab* t) {
 }
 
 void Browser::updateRow(Tab* t) {
+  if (sideCustom) sideInvalidate();
   if (!t->row) return;
   std::string title = t->title.empty() ? (t->url.empty() || t->url == "wisdom://newtab" ? "New Tab" : t->url) : t->title;
   gtk_label_set_text(GTK_LABEL(t->label), title.c_str());
@@ -196,9 +199,10 @@ void Browser::refreshSidebar() {
   std::vector<GtkWidget*> wanted; for (Tab* t : vis) if (!t->pinned) wanted.push_back(t->rev);
   if (actual != wanted) { GtkWidget* p = nullptr; for (GtkWidget* w : wanted) { gtk_box_reorder_child_after(GTK_BOX(tabsBox), w, p); p = w; } }
   (void)prev;
-  gtk_widget_set_visible(pinnedFlow, !pins.empty());
+  gtk_widget_set_visible(pinnedFlow, !sideCustom && !pins.empty());
   for (Tab* t : tabs) updateRow(t);
   pillKick();
+  if (sideCustom) sideSync();
 }
 
 void Browser::refreshSpaces() {
@@ -225,6 +229,7 @@ void Browser::refreshSpaces() {
   });
   gtk_box_append(GTK_BOX(spaceBar), add);
   applyTint();
+  if (sideCustom) sideSync();
 }
 
 void Browser::switchSpace(int i, int dir) {
@@ -348,6 +353,7 @@ void Browser::selectTab(Tab* t) {
   if (old && old != t) updateRow(old);
   updateRow(t);
   pillKick();
+  if (sideCustom) sideSync();
   showFind(false);
   updateToolbar(); updateAddrText(); updateBookmarksBar();
   std::string title = t->title.empty() ? "Wisdom" : t->title + " \xE2\x80\x94 Wisdom";
@@ -474,6 +480,7 @@ void Browser::rowMenu(Tab* t, GtkWidget* at) {
   GtkWidget* pop = gtk_popover_new();
   gtk_widget_set_parent(pop, at);
   gtk_popover_set_has_arrow(GTK_POPOVER(pop), FALSE);
+  if (menuRectSet) gtk_popover_set_pointing_to(GTK_POPOVER(pop), &menuRect);
   GtkWidget* box = gtk_box_new(GTK_ORIENTATION_VERTICAL, 0);
   gtk_popover_set_child(GTK_POPOVER(pop), box);
   int id = t->id;

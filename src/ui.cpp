@@ -301,9 +301,15 @@ void Browser::rebuildLayout() {
   gtk_flow_box_set_homogeneous(GTK_FLOW_BOX(pinnedFlow), !top);
   gtk_widget_set_hexpand(pinnedFlow, FALSE); gtk_widget_set_halign(pinnedFlow, GTK_ALIGN_FILL);
   gtk_widget_set_vexpand(pinnedFlow, FALSE);
+  sideCustom = !top && !icons;
+  for (GtkWidget* o : {newTabBtn, pinnedFlow, tabsScroll, spaceBar}) if (sideCustom) gtk_widget_set_visible(o, FALSE);
+  gtk_widget_set_visible(sideView, sideCustom);
+  if (sideCustom) sideSync();
+  if (!sideCustom) {
   gtk_widget_set_visible(newTabBtn, TRUE);
   if (top) { gtk_widget_set_hexpand(newTabBtn, FALSE); }
   gtk_widget_set_visible(spaceBar, S.v["spaces"].a.size() > 1 || !icons);
+  }
   if (S.on("pageCard")) { gtk_widget_add_css_class(pageOverlay, "wz-card"); gtk_widget_set_overflow(pageOverlay, GTK_OVERFLOW_HIDDEN); }
   else { gtk_widget_remove_css_class(pageOverlay, "wz-card"); gtk_widget_set_overflow(pageOverlay, GTK_OVERFLOW_VISIBLE); }
 
@@ -467,6 +473,7 @@ void Browser::buildWindow() {
   installSpaceSwipe(sideFrame);
   sidebar = sideFrame;      // the frame is the strip: its orientation is switched by the layout
   gtk_box_append(GTK_BOX(sidebar), newTabBtn); gtk_box_append(GTK_BOX(sidebar), pinnedFlow); gtk_box_append(GTK_BOX(sidebar), tabsScroll); gtk_box_append(GTK_BOX(sidebar), spaceBar);
+  sideView = sideInit(); gtk_box_append(GTK_BOX(sidebar), sideView);
   // drop onto the empty list: unpin and move to the end; onto the pinned area: pin
   GtkDropTarget* dtList = gtk_drop_target_new(G_TYPE_INT, GDK_ACTION_MOVE);
   conn<gboolean, const GValue*, double, double>(dtList, "drop", [this](const GValue* v, double, double) -> gboolean { Tab* s = tabById(g_value_get_int(v)); if (s) { s->pinned = false; moveTabBefore(s, nullptr); } return TRUE; });

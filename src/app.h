@@ -109,6 +109,10 @@ struct Browser {
   void applyCss();
   void applyTint();
   void pillKick();
+  GtkWidget* sideInit(); void sideSync(); void sideRedraw(); void sideInvalidate();
+  std::vector<std::pair<std::string, std::string>> S_spaces();
+  GtkWidget* sideView = nullptr; bool sideCustom = false;
+  GdkRectangle menuRect = {0, 0, 1, 1}; bool menuRectSet = false;
   void hint(const std::string& text);
   void shake(GtkWidget* w);
   void flyDownload();
