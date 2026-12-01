@@ -22,11 +22,16 @@ jobs:
             libgstreamer1.0-dev libgstreamer-plugins-base1.0-dev libseccomp-dev bubblewrap xdg-dbus-proxy \
             libavif-dev libjxl-dev libsystemd-dev unifdef libgtk-4-dev libinput-dev libudev-dev libatk1.0-dev libatk-bridge2.0-dev \
             qt6-base-dev qt6-base-private-dev qt6-declarative-dev qt6-declarative-private-dev libgstreamer-plugins-bad1.0-dev
-      - uses: actions/cache@v4
+      - uses: actions/cache/restore@v4
         with: { path: ~/.cache/ccache, key: "ccache-${{ inputs.version }}-${{ github.run_number }}", restore-keys: "ccache-${{ inputs.version }}-" }
       - name: Build engine
+        timeout-minutes: 325
         env: { CC: clang, CXX: clang++, CMAKE_C_COMPILER_LAUNCHER: ccache, CMAKE_CXX_COMPILER_LAUNCHER: ccache, LDFLAGS: "-fuse-ld=lld" }
         run: engine/build-engine.sh "${{ inputs.version }}"
+      - name: Save compiler cache (even if the build timed out or failed)
+        if: always()
+        uses: actions/cache/save@v4
+        with: { path: ~/.cache/ccache, key: "ccache-${{ inputs.version }}-${{ github.run_number }}" }
       - run: cat engine/out/SIZE-REPORT.txt >> "$GITHUB_STEP_SUMMARY"
       - uses: actions/upload-artifact@v4
         with: { name: wisdom-engine, path: engine/out/ }
